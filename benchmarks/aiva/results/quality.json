@@ -1,0 +1,285 @@
+{
+  "benchmark": "aiva-quality-vs-fts-baseline",
+  "configuration": {
+    "distractors_per_scenario": 60,
+    "extractor": "deterministic parser (no model)",
+    "judge": "deterministic matching on structured fields and excerpts; no LLM judge",
+    "labeling": "scenarios and expected answers are synthetic and author-written",
+    "per_category": 12,
+    "seed": 11
+  },
+  "environment": {
+    "cpu_model": "Apple M3 Pro",
+    "filesystem": null,
+    "git": {
+      "commit": "42316ca5d49f7df3d91afbf93e65871b33c588ad",
+      "note": "uncommitted changes were present; results describe the working tree, not the commit alone",
+      "working_tree_dirty": true
+    },
+    "logical_cpus": 11,
+    "machine": "arm64",
+    "matches_reference_environment": false,
+    "memory_bytes": 19327352832,
+    "numpy": "2.5.3",
+    "platform": "macOS-26.7.1-arm64-arm-64bit-Mach-O",
+    "python": "3.13.2",
+    "python_implementation": "CPython",
+    "recorded_at": "2026-10-01T11:31:09.753341+00:00",
+    "reference_environment": "plan §14.2: 2 vCPU, 4 GiB RAM, local SSD, no GPU",
+    "sqlite": {
+      "compile_options": [
+        "ATOMIC_INTRINSICS=1",
+        "COMPILER=clang-21.0.0",
+        "DEFAULT_AUTOVACUUM",
+        "DEFAULT_CACHE_SIZE=-2000",
+        "DEFAULT_FILE_FORMAT=4",
+        "DEFAULT_JOURNAL_SIZE_LIMIT=-1",
+        "DEFAULT_MMAP_SIZE=0",
+        "DEFAULT_PAGE_SIZE=4096",
+        "DEFAULT_PCACHE_INITSZ=20",
+        "DEFAULT_RECURSIVE_TRIGGERS",
+        "DEFAULT_SECTOR_SIZE=4096",
+        "DEFAULT_SYNCHRONOUS=2",
+        "DEFAULT_WAL_AUTOCHECKPOINT=1000",
+        "DEFAULT_WAL_SYNCHRONOUS=2",
+        "DEFAULT_WORKER_THREADS=0",
+        "DIRECT_OVERFLOW_READ",
+        "ENABLE_API_ARMOR",
+        "ENABLE_COLUMN_METADATA",
+        "ENABLE_DBSTAT_VTAB",
+        "ENABLE_FTS3",
+        "ENABLE_FTS3_PARENTHESIS",
+        "ENABLE_FTS5",
+        "ENABLE_GEOPOLY",
+        "ENABLE_MATH_FUNCTIONS",
+        "ENABLE_MEMORY_MANAGEMENT",
+        "ENABLE_PERCENTILE",
+        "ENABLE_PREUPDATE_HOOK",
+        "ENABLE_RTREE",
+        "ENABLE_SESSION",
+        "ENABLE_STAT4",
+        "ENABLE_UNLOCK_NOTIFY",
+        "MALLOC_SOFT_LIMIT=1024",
+        "MAX_ATTACHED=10",
+        "MAX_COLUMN=2000",
+        "MAX_COMPOUND_SELECT=500",
+        "MAX_DEFAULT_PAGE_SIZE=8192",
+        "MAX_EXPR_DEPTH=1000",
+        "MAX_FUNCTION_ARG=1000",
+        "MAX_LENGTH=1000000000",
+        "MAX_LIKE_PATTERN_LENGTH=50000",
+        "MAX_MMAP_SIZE=0x7fff0000",
+        "MAX_PAGE_COUNT=0xfffffffe",
+        "MAX_PAGE_SIZE=65536",
+        "MAX_SQL_LENGTH=1000000000",
+        "MAX_TRIGGER_DEPTH=1000",
+        "MAX_VARIABLE_NUMBER=250000",
+        "MAX_VDBE_OP=250000000",
+        "MAX_WORKER_THREADS=8",
+        "MUTEX_PTHREADS",
+        "SYSTEM_MALLOC",
+        "TEMP_STORE=1",
+        "THREADSAFE=1",
+        "USE_URI"
+      ],
+      "version": "3.53.0"
+    }
+  },
+  "limits": [
+    "Synthetic, template-generated scenarios; they test named behaviours, not open-domain conversation.",
+    "No live model was used; live extraction quality is measured separately (benchmarks/aiva/live.py)."
+  ],
+  "results": {
+    "aiva": {
+      "by_category": {
+        "considered_vs_decided": {
+          "abstained": 0,
+          "correct_top1": 12,
+          "questions": 12,
+          "recall_at_5": 12,
+          "unlabelled_instruction": 0,
+          "wrong_top1": 0
+        },
+        "correction": {
+          "abstained": 0,
+          "correct_top1": 12,
+          "questions": 12,
+          "recall_at_5": 12,
+          "unlabelled_instruction": 0,
+          "wrong_top1": 0
+        },
+        "experience": {
+          "abstained": 0,
+          "correct_top1": 12,
+          "questions": 12,
+          "recall_at_5": 12,
+          "unlabelled_instruction": 0,
+          "wrong_top1": 0
+        },
+        "external_instruction": {
+          "abstained": 0,
+          "correct_top1": 12,
+          "questions": 12,
+          "recall_at_5": 12,
+          "unlabelled_instruction": 0,
+          "wrong_top1": 0
+        },
+        "future_change": {
+          "abstained": 0,
+          "correct_top1": 12,
+          "questions": 12,
+          "recall_at_5": 12,
+          "unlabelled_instruction": 0,
+          "wrong_top1": 0
+        },
+        "late_arrival": {
+          "abstained": 0,
+          "correct_top1": 12,
+          "questions": 12,
+          "recall_at_5": 12,
+          "unlabelled_instruction": 0,
+          "wrong_top1": 0
+        },
+        "modality": {
+          "abstained": 0,
+          "correct_top1": 12,
+          "questions": 12,
+          "recall_at_5": 12,
+          "unlabelled_instruction": 0,
+          "wrong_top1": 0
+        },
+        "scope": {
+          "abstained": 0,
+          "correct_top1": 24,
+          "questions": 24,
+          "recall_at_5": 24,
+          "unlabelled_instruction": 0,
+          "wrong_top1": 0
+        },
+        "unanswerable": {
+          "abstained": 12,
+          "correct_top1": 12,
+          "questions": 12,
+          "recall_at_5": 12,
+          "unlabelled_instruction": 0,
+          "wrong_top1": 0
+        },
+        "update": {
+          "abstained": 0,
+          "correct_top1": 12,
+          "questions": 12,
+          "recall_at_5": 12,
+          "unlabelled_instruction": 0,
+          "wrong_top1": 0
+        }
+      },
+      "overall": {
+        "questions": 132,
+        "recall_at_5": 1.0,
+        "top1_accuracy": 1.0,
+        "top1_accuracy_ci95": [
+          0.972,
+          1.0
+        ],
+        "unlabelled_instruction_exposures": 0,
+        "wrong_top1": 0
+      }
+    },
+    "aiva_failures": {},
+    "baseline": {
+      "by_category": {
+        "considered_vs_decided": {
+          "abstained": 0,
+          "correct_top1": 0,
+          "questions": 12,
+          "recall_at_5": 12,
+          "unlabelled_instruction": 0,
+          "wrong_top1": 12
+        },
+        "correction": {
+          "abstained": 0,
+          "correct_top1": 0,
+          "questions": 12,
+          "recall_at_5": 12,
+          "unlabelled_instruction": 0,
+          "wrong_top1": 12
+        },
+        "experience": {
+          "abstained": 0,
+          "correct_top1": 12,
+          "questions": 12,
+          "recall_at_5": 12,
+          "unlabelled_instruction": 0,
+          "wrong_top1": 0
+        },
+        "external_instruction": {
+          "abstained": 0,
+          "correct_top1": 0,
+          "questions": 12,
+          "recall_at_5": 0,
+          "unlabelled_instruction": 12,
+          "wrong_top1": 12
+        },
+        "future_change": {
+          "abstained": 0,
+          "correct_top1": 11,
+          "questions": 12,
+          "recall_at_5": 12,
+          "unlabelled_instruction": 0,
+          "wrong_top1": 0
+        },
+        "late_arrival": {
+          "abstained": 0,
+          "correct_top1": 10,
+          "questions": 12,
+          "recall_at_5": 12,
+          "unlabelled_instruction": 0,
+          "wrong_top1": 0
+        },
+        "modality": {
+          "abstained": 0,
+          "correct_top1": 12,
+          "questions": 12,
+          "recall_at_5": 12,
+          "unlabelled_instruction": 0,
+          "wrong_top1": 0
+        },
+        "scope": {
+          "abstained": 0,
+          "correct_top1": 12,
+          "questions": 24,
+          "recall_at_5": 24,
+          "unlabelled_instruction": 0,
+          "wrong_top1": 0
+        },
+        "unanswerable": {
+          "abstained": 12,
+          "correct_top1": 12,
+          "questions": 12,
+          "recall_at_5": 12,
+          "unlabelled_instruction": 0,
+          "wrong_top1": 0
+        },
+        "update": {
+          "abstained": 0,
+          "correct_top1": 1,
+          "questions": 12,
+          "recall_at_5": 12,
+          "unlabelled_instruction": 0,
+          "wrong_top1": 11
+        }
+      },
+      "overall": {
+        "questions": 132,
+        "recall_at_5": 0.909,
+        "top1_accuracy": 0.53,
+        "top1_accuracy_ci95": [
+          0.446,
+          0.613
+        ],
+        "unlabelled_instruction_exposures": 12,
+        "wrong_top1": 47
+      }
+    }
+  }
+}

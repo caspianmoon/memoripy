@@ -49,3 +49,4 @@ state.json.journal
 state.lock
 events.jsonl
 assets/
+.hypothesis/

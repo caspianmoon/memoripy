@@ -1,0 +1,920 @@
+{
+  "benchmark": "aiva-perf",
+  "build": {
+    "capture_ack_rate_events_per_s": 265.0,
+    "corpus_time_span": [
+      "2019-01-01T00:08:40.000000Z",
+      "2022-07-01T17:20:30Z"
+    ],
+    "elapsed_s": 4563.7,
+    "event_mix": {
+      "assistant": 23964,
+      "chat": 65762,
+      "decision": 19180,
+      "document": 43101,
+      "experience": 28944,
+      "outcome": 14448,
+      "preference": 28860,
+      "profile": 1257,
+      "rule": 14484
+    },
+    "events_ingested": 240000,
+    "evidence_chars": {
+      "max": 2863,
+      "mean": 276.8,
+      "p50": 101,
+      "p95": 1278
+    },
+    "memories_by_kind": {
+      "commitment": 4,
+      "consideration": 9667,
+      "constraint": 14484,
+      "decision": 9513,
+      "episode_summary": 7137,
+      "event": 25025,
+      "fact": 7863,
+      "lesson": 650,
+      "preference": 26071,
+      "profile_attribute": 4
+    },
+    "memories_by_owner": {
+      "owner:bench": 84515,
+      "owner:other": 15903
+    },
+    "memories_by_status": {
+      "active": 100418
+    },
+    "path": "real capture pipeline (parse, admission, reconciliation, FTS, vectors); deterministic extractor; no live model",
+    "processing_rate_events_per_s": 66.1,
+    "reused": true,
+    "rows": {
+      "attempts": 14448,
+      "embeddings": 340418,
+      "entities": 115784,
+      "episodes": 64976,
+      "evidence": 240000,
+      "lessons": 650,
+      "memories": 100418,
+      "memory_evidence": 291706,
+      "memory_versions": 121638
+    }
+  },
+  "concurrent": {
+    "duration_s": 60.1,
+    "errors": {},
+    "evidence_rate_achieved_per_s": 1.0,
+    "evidence_rate_target_per_s": 1,
+    "indexing_lag_definition": "capture call to durable memory materialization (extraction by a background worker, FTS and vector indexing committed)",
+    "indexing_lag_ms": {
+      "count": 60,
+      "max": 164.188,
+      "mean": 14.8,
+      "p50": 8.714,
+      "p95": 47.554,
+      "p99": 106.627
+    },
+    "maintenance_runs_ms": [
+      29.3,
+      1.7,
+      13.7,
+      3.5,
+      0.6
+    ],
+    "recall_clients": 4,
+    "recall_ms": {
+      "count": 300,
+      "max": 8740.258,
+      "mean": 208.999,
+      "p50": 79.28,
+      "p95": 238.222,
+      "p99": 8094.204
+    },
+    "recall_rate_achieved_per_s": 4.99,
+    "recall_rate_target_per_s": 5,
+    "wal_bytes": {
+      "last": 4956392,
+      "max": 4956392
+    }
+  },
+  "configuration": {
+    "embedding": "memoripy hashing-v1-256 (deterministic, not semantic)",
+    "journal_mode": "WAL",
+    "seed": 7,
+    "synchronous": "FULL",
+    "target_memories": 100000,
+    "vector_index": "exact (brute force) over an in-memory partition; numpy when installed",
+    "workers": "0 (inline) except the concurrent phase (1 background worker)"
+  },
+  "corrections": {
+    "durability": "synchronous=FULL, WAL",
+    "failures": {},
+    "latency_ms": {
+      "count": 100,
+      "max": 32.522,
+      "mean": 7.35,
+      "p50": 5.778,
+      "p95": 22.369,
+      "p99": 32.237
+    }
+  },
+  "environment": {
+    "cpu_model": "Apple M3 Pro",
+    "filesystem": "apfs at /",
+    "git": {
+      "commit": "42316ca5d49f7df3d91afbf93e65871b33c588ad",
+      "note": "uncommitted changes were present; results describe the working tree, not the commit alone",
+      "working_tree_dirty": true
+    },
+    "logical_cpus": 11,
+    "machine": "arm64",
+    "matches_reference_environment": false,
+    "memory_bytes": 19327352832,
+    "numpy": "2.5.3",
+    "platform": "macOS-26.7.1-arm64-arm-64bit-Mach-O",
+    "python": "3.13.2",
+    "python_implementation": "CPython",
+    "recorded_at": "2026-10-01T11:48:16.198251+00:00",
+    "reference_environment": "plan \u00a714.2: 2 vCPU, 4 GiB RAM, local SSD, no GPU",
+    "sqlite": {
+      "compile_options": [
+        "ATOMIC_INTRINSICS=1",
+        "COMPILER=clang-21.0.0",
+        "DEFAULT_AUTOVACUUM",
+        "DEFAULT_CACHE_SIZE=-2000",
+        "DEFAULT_FILE_FORMAT=4",
+        "DEFAULT_JOURNAL_SIZE_LIMIT=-1",
+        "DEFAULT_MMAP_SIZE=0",
+        "DEFAULT_PAGE_SIZE=4096",
+        "DEFAULT_PCACHE_INITSZ=20",
+        "DEFAULT_RECURSIVE_TRIGGERS",
+        "DEFAULT_SECTOR_SIZE=4096",
+        "DEFAULT_SYNCHRONOUS=2",
+        "DEFAULT_WAL_AUTOCHECKPOINT=1000",
+        "DEFAULT_WAL_SYNCHRONOUS=2",
+        "DEFAULT_WORKER_THREADS=0",
+        "DIRECT_OVERFLOW_READ",
+        "ENABLE_API_ARMOR",
+        "ENABLE_COLUMN_METADATA",
+        "ENABLE_DBSTAT_VTAB",
+        "ENABLE_FTS3",
+        "ENABLE_FTS3_PARENTHESIS",
+        "ENABLE_FTS5",
+        "ENABLE_GEOPOLY",
+        "ENABLE_MATH_FUNCTIONS",
+        "ENABLE_MEMORY_MANAGEMENT",
+        "ENABLE_PERCENTILE",
+        "ENABLE_PREUPDATE_HOOK",
+        "ENABLE_RTREE",
+        "ENABLE_SESSION",
+        "ENABLE_STAT4",
+        "ENABLE_UNLOCK_NOTIFY",
+        "MALLOC_SOFT_LIMIT=1024",
+        "MAX_ATTACHED=10",
+        "MAX_COLUMN=2000",
+        "MAX_COMPOUND_SELECT=500",
+        "MAX_DEFAULT_PAGE_SIZE=8192",
+        "MAX_EXPR_DEPTH=1000",
+        "MAX_FUNCTION_ARG=1000",
+        "MAX_LENGTH=1000000000",
+        "MAX_LIKE_PATTERN_LENGTH=50000",
+        "MAX_MMAP_SIZE=0x7fff0000",
+        "MAX_PAGE_COUNT=0xfffffffe",
+        "MAX_PAGE_SIZE=65536",
+        "MAX_SQL_LENGTH=1000000000",
+        "MAX_TRIGGER_DEPTH=1000",
+        "MAX_VARIABLE_NUMBER=250000",
+        "MAX_VDBE_OP=250000000",
+        "MAX_WORKER_THREADS=8",
+        "MUTEX_PTHREADS",
+        "SYSTEM_MALLOC",
+        "TEMP_STORE=1",
+        "THREADSAFE=1",
+        "USE_URI"
+      ],
+      "version": "3.53.0"
+    }
+  },
+  "evaluation": {
+    "caveat": "Measured on this machine, not the 2 vCPU / 4 GiB reference environment. Meeting a target here does not demonstrate it on the reference environment.",
+    "checks": {
+      "correction_ack_p95_ms": {
+        "measured": 22.369,
+        "met_on_this_machine": true,
+        "target": 150
+      },
+      "recall_plus_context_100k_p95_ms": {
+        "measured": 149.686,
+        "met_on_this_machine": true,
+        "target": 750
+      },
+      "service_rss_bytes": {
+        "measured": 942817280,
+        "met_on_this_machine": true,
+        "target": 1073741824
+      },
+      "working_context_refresh_p95_ms": {
+        "measured": 44.525,
+        "met_on_this_machine": true,
+        "target": 75
+      }
+    }
+  },
+  "query_plans": {
+    "full_scans_of_large_tables": [],
+    "note": "Python's sqlite3 module cannot report rows visited per statement; query plans are recorded instead",
+    "plans": [
+      {
+        "plan": [
+          "SEARCH owners USING INDEX sqlite_autoindex_owners_1 (owner_id=?)"
+        ],
+        "sql": "SELECT revision, privacy_epoch FROM owners WHERE owner_id = 'owner:bench'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=?)"
+        ],
+        "sql": "SELECT * FROM projects WHERE owner_id = 'owner:bench' ORDER BY project_id"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'anfo-4'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'briti-30'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'drael-33'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'drano-38'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'ekmor-31'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'elzu-0'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'fofo-15'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'folo-14'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'folo-29'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'fotal-25'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'ismi-8'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'lofo-11'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'lomi-2'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'loya-5'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'mifo-39'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'miis-7'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'morve-23'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'nolo-17'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'nomi-9'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'orlo-16'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'ortal-1'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'quis-19'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'quno-36'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'quze-22'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'rafo-21'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'rafo-24'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'rano-12'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'raze-27'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'taltal-13'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'tian-26'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'tilo-6'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'uman-35'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'umfo-34'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'venmi-28'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'veven-37'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'zeis-10'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'zeis-32'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'zera-3'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'zezu-18'"
+      },
+      {
+        "plan": [
+          "SEARCH projects USING INDEX sqlite_autoindex_projects_1 (owner_id=? AND project_id=?)"
+        ],
+        "sql": "SELECT name_norm FROM projects WHERE owner_id = 'owner:bench' AND project_id = 'zuze-20'"
+      },
+      {
+        "plan": [
+          "SEARCH m USING INDEX memories_owner_required_order (owner_id=? AND required=?)",
+          "LIST SUBQUERY 1",
+          "SCAN CONSTANT ROW",
+          "CREATE BLOOM FILTER",
+          "CORRELATED SCALAR SUBQUERY 3",
+          "SEARCH a USING COVERING INDEX sqlite_autoindex_memory_applicability_1 (memory_rowid=? AND scope_kind=?)",
+          "LIST SUBQUERY 5",
+          "SCAN CONSTANT ROW",
+          "LIST SUBQUERY 2",
+          "SCAN CONSTANT ROW",
+          "CREATE BLOOM FILTER"
+        ],
+        "sql": "SELECT m.* FROM memories m WHERE m.owner_id = 'owner:bench' AND m.status IN ('active') AND (+m.valid_from IS NULL OR +m.valid_from <= '2026-10-01T11:48:30.186542Z') AND (+m.valid_to IS NULL OR +m.valid_to > '2026-10-01T11:48:30.186542Z') AND ((m.multi_scope = 0 AND (m.scope_kind, m.scope_ref) IN (VA"
+      },
+      {
+        "plan": [
+          "SEARCH m USING INDEX memories_owner_status (owner_id=? AND status=? AND kind=?)",
+          "LIST SUBQUERY 1",
+          "SCAN CONSTANT ROW",
+          "CREATE BLOOM FILTER",
+          "CORRELATED SCALAR SUBQUERY 3",
+          "SEARCH a USING COVERING INDEX sqlite_autoindex_memory_applicability_1 (memory_rowid=? AND scope_kind=?)",
+          "LIST SUBQUERY 5",
+          "SCAN CONSTANT ROW",
+          "LIST SUBQUERY 2",
+          "SCAN CONSTANT ROW",
+          "CREATE BLOOM FILTER",
+          "USE TEMP B-TREE FOR LAST TERM OF ORDER BY"
+        ],
+        "sql": "SELECT m.* FROM memories m WHERE m.owner_id = 'owner:bench' AND m.status IN ('active') AND (+m.valid_from IS NULL OR +m.valid_from <= '2026-10-01T11:48:30.186542Z') AND (+m.valid_to IS NULL OR +m.valid_to > '2026-10-01T11:48:30.186542Z') AND ((m.multi_scope = 0 AND (m.scope_kind, m.scope_ref) IN (VA"
+      },
+      {
+        "plan": [
+          "SEARCH memories USING INDEX sqlite_autoindex_memories_1 (memory_id=?)"
+        ],
+        "sql": "SELECT memory_id, current_version_id FROM memories WHERE +owner_id = 'owner:bench' AND memory_id IN ('mem_235e7735487844658c85ca0db7b774a7','mem_4e110ac90761489cb59327f4a9d8759c','mem_04e7e9aedfd347659fbfde97de99192d','mem_9d05c0a04598453f9220828ad42afab7','mem_7bbbefdb8ca04ec2b24136838494ca9d','mem"
+      },
+      {
+        "plan": [
+          "SEARCH memory_evidence USING INDEX sqlite_autoindex_memory_evidence_1 (memory_id=?)"
+        ],
+        "sql": "SELECT * FROM memory_evidence WHERE +owner_id = 'owner:bench' AND memory_id IN ('mem_235e7735487844658c85ca0db7b774a7','mem_4e110ac90761489cb59327f4a9d8759c','mem_04e7e9aedfd347659fbfde97de99192d','mem_9d05c0a04598453f9220828ad42afab7','mem_7bbbefdb8ca04ec2b24136838494ca9d','mem_0e681fdbfbad451b94d0"
+      },
+      {
+        "plan": [
+          "SEARCH evidence USING INDEX sqlite_autoindex_evidence_1 (evidence_id=?)"
+        ],
+        "sql": "SELECT evidence_id, source_class, speaker, occurred_at, status, content_state FROM evidence WHERE +owner_id = 'owner:bench' AND evidence_id IN ('ev_1e7643c143c28cc17764a10f','ev_5a497fe5dfbaf5376850097c','ev_c7e12e6db64625ac547c5ad7','ev_e19ca93de13d4253823d6f15','ev_7f04d655f10343a00660c232','ev_77"
+      },
+      {
+        "plan": [
+          "SCAN embedding_generations",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "sql": "SELECT * FROM embedding_generations ORDER BY created_at"
+      },
+      {
+        "plan": [
+          "SEARCH m USING INDEX memories_owner_object (owner_id=? AND object_key=?)",
+          "LIST SUBQUERY 1",
+          "SCAN CONSTANT ROW",
+          "CREATE BLOOM FILTER",
+          "CORRELATED SCALAR SUBQUERY 3",
+          "SEARCH a USING COVERING INDEX sqlite_autoindex_memory_applicability_1 (memory_rowid=? AND scope_kind=?)",
+          "LIST SUBQUERY 5",
+          "SCAN CONSTANT ROW",
+          "LIST SUBQUERY 2",
+          "SCAN CONSTANT ROW",
+          "CREATE BLOOM FILTER",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "sql": "SELECT m.* FROM memories m WHERE m.owner_id = 'owner:bench' AND m.status IN ('active','pending') AND (+m.valid_from IS NULL OR +m.valid_from <= '2026-10-01T11:48:30.530453Z') AND (+m.valid_to IS NULL OR +m.valid_to > '2026-10-01T11:48:30.530453Z') AND ((m.multi_scope = 0 AND (m.scope_kind, m.scope_r"
+      },
+      {
+        "plan": [
+          "SCAN temp.memory_fts_terms VIRTUAL TABLE INDEX 1539:"
+        ],
+        "sql": "SELECT coalesce(sum(doc), 0) FROM temp.memory_fts_terms WHERE term >= 'zzo31ee4f3324206912ecc944c2' AND term <= 'zzo31ee4f3324206912ecc944c2'"
+      },
+      {
+        "plan": [
+          "SCAN temp.memory_fts_terms VIRTUAL TABLE INDEX 1539:"
+        ],
+        "sql": "SELECT coalesce(sum(doc), 0) FROM temp.memory_fts_terms WHERE term >= 'share' AND term <= 'share\uffff'"
+      },
+      {
+        "plan": [
+          "SCAN temp.memory_fts_terms VIRTUAL TABLE INDEX 1539:"
+        ],
+        "sql": "SELECT coalesce(sum(doc), 0) FROM temp.memory_fts_terms WHERE term >= 'minimal' AND term <= 'minimal\uffff'"
+      },
+      {
+        "plan": [
+          "SCAN temp.memory_fts_terms VIRTUAL TABLE INDEX 1539:"
+        ],
+        "sql": "SELECT coalesce(sum(doc), 0) FROM temp.memory_fts_terms WHERE term >= 'contra' AND term <= 'contra\uffff'"
+      },
+      {
+        "plan": [
+          "SCAN temp.memory_fts_terms VIRTUAL TABLE INDEX 1539:"
+        ],
+        "sql": "SELECT coalesce(sum(doc), 0) FROM temp.memory_fts_terms WHERE term >= 'ismifo' AND term <= 'ismifo\uffff'"
+      },
+      {
+        "plan": [
+          "SCAN memory_fts VIRTUAL TABLE INDEX 0:M1",
+          "SEARCH m USING INTEGER PRIMARY KEY (rowid=?)",
+          "LIST SUBQUERY 1",
+          "SCAN CONSTANT ROW",
+          "CREATE BLOOM FILTER",
+          "CORRELATED SCALAR SUBQUERY 3",
+          "SEARCH a USING COVERING INDEX sqlite_autoindex_memory_applicability_1 (memory_rowid=? AND scope_kind=?)",
+          "LIST SUBQUERY 5",
+          "SCAN CONSTANT ROW",
+          "LIST SUBQUERY 2",
+          "SCAN CONSTANT ROW",
+          "CREATE BLOOM FILTER",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "sql": "SELECT m.rowid AS rowid, m.memory_id AS memory_id, bm25(memory_fts) AS score FROM memory_fts JOIN memories m ON m.rowid = memory_fts.rowid WHERE memory_fts MATCH '\"zzo31ee4f3324206912ecc944c2\" AND (\"ismifo\"*)' AND m.owner_id = 'owner:bench' AND m.status IN ('active','pending') AND (+m.valid_from IS "
+      },
+      {
+        "plan": [
+          "SEARCH memories USING INTEGER PRIMARY KEY (rowid=?)"
+        ],
+        "sql": "SELECT * FROM memories WHERE +owner_id = 'owner:bench' AND rowid IN (39565,86227,1746)"
+      },
+      {
+        "plan": [
+          "SCAN temp.evidence_fts_terms VIRTUAL TABLE INDEX 1539:"
+        ],
+        "sql": "SELECT coalesce(sum(doc), 0) FROM temp.evidence_fts_terms WHERE term >= 'zzo31ee4f3324206912ecc944c2' AND term <= 'zzo31ee4f3324206912ecc944c2'"
+      },
+      {
+        "plan": [
+          "SCAN temp.evidence_fts_terms VIRTUAL TABLE INDEX 1539:"
+        ],
+        "sql": "SELECT coalesce(sum(doc), 0) FROM temp.evidence_fts_terms WHERE term >= 'share' AND term <= 'share\uffff'"
+      },
+      {
+        "plan": [
+          "SCAN temp.evidence_fts_terms VIRTUAL TABLE INDEX 1539:"
+        ],
+        "sql": "SELECT coalesce(sum(doc), 0) FROM temp.evidence_fts_terms WHERE term >= 'minimal' AND term <= 'minimal\uffff'"
+      },
+      {
+        "plan": [
+          "SCAN temp.evidence_fts_terms VIRTUAL TABLE INDEX 1539:"
+        ],
+        "sql": "SELECT coalesce(sum(doc), 0) FROM temp.evidence_fts_terms WHERE term >= 'contra' AND term <= 'contra\uffff'"
+      },
+      {
+        "plan": [
+          "SCAN temp.evidence_fts_terms VIRTUAL TABLE INDEX 1539:"
+        ],
+        "sql": "SELECT coalesce(sum(doc), 0) FROM temp.evidence_fts_terms WHERE term >= 'ismifo' AND term <= 'ismifo\uffff'"
+      },
+      {
+        "plan": [
+          "SCAN evidence_fts VIRTUAL TABLE INDEX 0:M1",
+          "SEARCH e USING INTEGER PRIMARY KEY (rowid=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "sql": "SELECT e.rowid AS rowid, e.evidence_id AS evidence_id, bm25(evidence_fts) AS score FROM evidence_fts JOIN evidence e ON e.rowid = evidence_fts.rowid WHERE evidence_fts MATCH '\"zzo31ee4f3324206912ecc944c2\" AND (\"minimal\"* OR \"ismifo\"*)' AND e.owner_id = 'owner:bench' AND e.status = 'active' AND e.con"
+      },
+      {
+        "plan": [
+          "SEARCH evidence USING INTEGER PRIMARY KEY (rowid=?)"
+        ],
+        "sql": "SELECT * FROM evidence WHERE +owner_id = 'owner:bench' AND rowid IN (1283,1413,25975,26863,47429,55234,56030,61642,71792,71903,86923,93641,98372,102452,109144,116445,124875,129696,130370,131228,134152,139631,142211,144138,164979,168751,178512,181505,185224,189307,203272,213387,224596,225505,226724,2"
+      },
+      {
+        "plan": [
+          "SEARCH index_log USING COVERING INDEX index_log_owner (owner_id=?)"
+        ],
+        "sql": "SELECT coalesce(max(seq), 0) FROM index_log WHERE owner_id = 'owner:bench'"
+      },
+      {
+        "plan": [
+          "SEARCH embeddings USING INDEX embeddings_owner (owner_id=? AND generation_id=? AND item_kind=?)"
+        ],
+        "sql": "SELECT item_rowid, vector, text_hash FROM embeddings WHERE owner_id = 'owner:bench' AND generation_id = 'gen_6d59f481ca384c46a2652c3312b3fbd4' AND item_kind = 'memory'"
+      },
+      {
+        "plan": [
+          "SEARCH m USING INTEGER PRIMARY KEY (rowid=?)",
+          "LIST SUBQUERY 1",
+          "SCAN CONSTANT ROW",
+          "CREATE BLOOM FILTER",
+          "CORRELATED SCALAR SUBQUERY 3",
+          "SEARCH a USING COVERING INDEX sqlite_autoindex_memory_applicability_1 (memory_rowid=? AND scope_kind=?)",
+          "LIST SUBQUERY 5",
+          "SCAN CONSTANT ROW",
+          "LIST SUBQUERY 2",
+          "SCAN CONSTANT ROW",
+          "CREATE BLOOM FILTER"
+        ],
+        "sql": "SELECT m.rowid, m.memory_id FROM memories m WHERE +m.owner_id = 'owner:bench' AND m.rowid IN (1746,65104,15640,53394,26358,15963,99428,66425,60227,64558,13290,95442,28015,44981,85994,85425,85809,94797,93721,30422,85098,22081,40208,58358,2521,10678,100166,62495,75223,68411,21820,32765,62622,2524,9089"
+      },
+      {
+        "plan": [
+          "SEARCH embeddings USING INDEX embeddings_owner (owner_id=? AND generation_id=? AND item_kind=?)"
+        ],
+        "sql": "SELECT item_rowid, vector, text_hash FROM embeddings WHERE owner_id = 'owner:bench' AND generation_id = 'gen_6d59f481ca384c46a2652c3312b3fbd4' AND item_kind = 'evidence'"
+      },
+      {
+        "plan": [
+          "SEARCH evidence USING INTEGER PRIMARY KEY (rowid=?)"
+        ],
+        "sql": "SELECT rowid, evidence_id FROM evidence WHERE rowid IN (3596,143801,31014,237215,30153,131202,142211,56030,198228,224323,221307,61322,197470,52540,126317,4776,239380,199816,170639,137448,4790,213387,147263,112242,113767,63364,42110,230066,93765,94381,137106,86405,186976,25842,81731,194382,98610,9179"
+      },
+      {
+        "plan": [
+          "SEARCH a USING INDEX sqlite_autoindex_entity_aliases_1 (owner_id=? AND alias_norm=?)",
+          "SEARCH e USING INDEX sqlite_autoindex_entities_1 (entity_id=?)"
+        ],
+        "sql": "SELECT a.alias_norm, a.project_id AS alias_project, e.* FROM entity_aliases a JOIN entities e ON e.entity_id = a.entity_id WHERE a.owner_id = 'owner:bench' AND a.alias_norm IN ('can i share the minimal','contracts','ismifo','minimal','share') AND e.status = 'active'"
+      },
+      {
+        "plan": [
+          "SEARCH memories USING INDEX sqlite_autoindex_memories_1 (memory_id=?)"
+        ],
+        "sql": "SELECT * FROM memories WHERE +owner_id = 'owner:bench' AND memory_id IN ('mem_e0e4a41c708b4870a8c9ca43933f626c','mem_16bea77f6de34bac93f2a4aac82ee306','mem_f33b0f576b1c487bb29247c424a2dfb3','mem_51d6b106060c46b9bce1c853fe407f20','mem_68e4ba99ef6244d1bccb8921a7077fec','mem_5c1dcac7eeac40469dccd95b6d5"
+      },
+      {
+        "plan": [
+          "SEARCH evidence USING INDEX sqlite_autoindex_evidence_1 (evidence_id=?)"
+        ],
+        "sql": "SELECT * FROM evidence WHERE +owner_id = 'owner:bench' AND evidence_id IN ('ev_ed2d692426e2e31c950705eb','ev_ce1a861ea49a59bcc44a3d71','ev_7b80174cde313c201b84ec34','ev_588caaf39384472fbce88c30','ev_fdb9517aa2650056f5e1321a','ev_e4008523f66cd2151b5fd6fa','ev_d374acd78bf9ceb43ac4d509','ev_d27a8634d24"
+      },
+      {
+        "plan": [
+          "SEARCH memories USING INDEX sqlite_autoindex_memories_1 (memory_id=?)"
+        ],
+        "sql": "SELECT memory_id, current_version_id FROM memories WHERE +owner_id = 'owner:bench' AND memory_id IN ('mem_083f99c9c3b2494ca34ab22f054a487e','mem_0a9bcac125bc480290a3e5b8bc8f4271','mem_16bea77f6de34bac93f2a4aac82ee306','mem_3d891a535a9348f6ac16089bf181662b','mem_51d6b106060c46b9bce1c853fe407f20','mem"
+      },
+      {
+        "plan": [
+          "SEARCH memory_evidence USING INDEX sqlite_autoindex_memory_evidence_1 (memory_id=?)"
+        ],
+        "sql": "SELECT * FROM memory_evidence WHERE +owner_id = 'owner:bench' AND memory_id IN ('mem_083f99c9c3b2494ca34ab22f054a487e','mem_0a9bcac125bc480290a3e5b8bc8f4271','mem_16bea77f6de34bac93f2a4aac82ee306','mem_3d891a535a9348f6ac16089bf181662b','mem_51d6b106060c46b9bce1c853fe407f20','mem_520318d08c3843309838"
+      },
+      {
+        "plan": [
+          "SEARCH evidence USING INDEX sqlite_autoindex_evidence_1 (evidence_id=?)"
+        ],
+        "sql": "SELECT evidence_id, source_class, speaker, occurred_at, status, content_state FROM evidence WHERE +owner_id = 'owner:bench' AND evidence_id IN ('ev_eec5295e72c042b39933725c','ev_e28f9f75f91a7e55a9493e09','ev_18dcd343d8b8fbf7194337d7','ev_bdebec98533fc56ba1a43e3e','ev_ee6d19d74648562055567511','ev_b0"
+      },
+      {
+        "plan": [
+          "SEARCH me USING INDEX memory_evidence_by_evidence (owner_id=? AND evidence_id=?)",
+          "SEARCH m USING INDEX sqlite_autoindex_memories_1 (memory_id=?)",
+          "CORRELATED SCALAR SUBQUERY 1",
+          "SEARCH cur USING INDEX sqlite_autoindex_memory_evidence_1 (memory_id=? AND evidence_id=?)",
+          "USE TEMP B-TREE FOR DISTINCT"
+        ],
+        "sql": "SELECT DISTINCT me.evidence_id, m.memory_id FROM memory_evidence me JOIN memories m ON m.memory_id = me.memory_id WHERE me.owner_id = 'owner:bench' AND me.evidence_id IN ('ev_0016411d3e1cd6a6d90509dc','ev_07295137aa8a497dc5447df7','ev_177625f42f2a62a9f4cae15a','ev_18f90aa2151fc0a454263908','ev_20613"
+      },
+      {
+        "plan": [
+          "SEARCH relations USING INDEX relations_dst (owner_id=?)"
+        ],
+        "sql": "SELECT * FROM relations WHERE owner_id = 'owner:bench' AND (src_id IN ('mem_e0e4a41c708b4870a8c9ca43933f626c','mem_16bea77f6de34bac93f2a4aac82ee306') OR dst_id IN ('mem_e0e4a41c708b4870a8c9ca43933f626c','mem_16bea77f6de34bac93f2a4aac82ee306')) AND relation = 'conflicts_with'"
+      },
+      {
+        "plan": [
+          "SEARCH relations USING INDEX relations_dst (owner_id=?)"
+        ],
+        "sql": "SELECT * FROM relations WHERE owner_id = 'owner:bench' AND (src_id IN ('mem_235e7735487844658c85ca0db7b774a7','mem_4e110ac90761489cb59327f4a9d8759c','mem_04e7e9aedfd347659fbfde97de99192d','mem_9d05c0a04598453f9220828ad42afab7','mem_7bbbefdb8ca04ec2b24136838494ca9d','mem_0e681fdbfbad451b94d006c95a402"
+      },
+      {
+        "plan": [
+          "SEARCH m USING INDEX memories_owner_disputed (owner_id=? AND status=?)",
+          "LIST SUBQUERY 1",
+          "SCAN CONSTANT ROW",
+          "CREATE BLOOM FILTER",
+          "CORRELATED SCALAR SUBQUERY 3",
+          "SEARCH a USING COVERING INDEX sqlite_autoindex_memory_applicability_1 (memory_rowid=? AND scope_kind=?)",
+          "LIST SUBQUERY 5",
+          "SCAN CONSTANT ROW",
+          "LIST SUBQUERY 2",
+          "SCAN CONSTANT ROW",
+          "CREATE BLOOM FILTER",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "sql": "SELECT m.* FROM memories m WHERE m.owner_id = 'owner:bench' AND m.status IN ('active') AND (+m.valid_from IS NULL OR +m.valid_from <= '2026-10-01T11:48:30.186542Z') AND (+m.valid_to IS NULL OR +m.valid_to > '2026-10-01T11:48:30.186542Z') AND ((m.multi_scope = 0 AND (m.scope_kind, m.scope_ref) IN (VA"
+      },
+      {
+        "plan": [
+          "SEARCH m USING INDEX memories_owner_status (owner_id=? AND status=?)",
+          "LIST SUBQUERY 1",
+          "SCAN CONSTANT ROW",
+          "CREATE BLOOM FILTER",
+          "CORRELATED SCALAR SUBQUERY 3",
+          "SEARCH a USING COVERING INDEX sqlite_autoindex_memory_applicability_1 (memory_rowid=? AND scope_kind=?)",
+          "LIST SUBQUERY 5",
+          "SCAN CONSTANT ROW",
+          "LIST SUBQUERY 2",
+          "SCAN CONSTANT ROW",
+          "CREATE BLOOM FILTER",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "sql": "SELECT m.* FROM memories m WHERE m.owner_id = 'owner:bench' AND m.status IN ('stale') AND ((m.multi_scope = 0 AND (m.scope_kind, m.scope_ref) IN (VALUES ('personal',''))) OR (m.multi_scope = 1 AND EXISTS (SELECT 1 FROM memory_applicability a WHERE a.memory_rowid = m.rowid AND (a.scope_kind, a.scope_"
+      },
+      {
+        "plan": [
+          "SEARCH jobs USING COVERING INDEX jobs_owner (owner_id=? AND status=?)"
+        ],
+        "sql": "SELECT status, count(*) AS n FROM jobs WHERE owner_id = 'owner:bench' AND status IN ('pending','leased','failed') GROUP BY status"
+      }
+    ],
+    "statements": 80
+  },
+  "recall_and_context": {
+    "note": "recall_plus_context is one context.build with a focus (required + working + relevance search + packing); caches invalidated per call",
+    "outcomes": {
+      "insufficient_evidence": 4,
+      "ok": 196
+    },
+    "queries": 200,
+    "query_embedding_ms": {
+      "count": 200,
+      "max": 0.543,
+      "mean": 0.202,
+      "p50": 0.2,
+      "p95": 0.229,
+      "p99": 0.242
+    },
+    "query_embedding_note": "in-process hashing embedder, not a live model; live inference is measured by benchmarks/aiva/live.py",
+    "recall_ms": {
+      "count": 200,
+      "max": 880.095,
+      "mean": 101.266,
+      "p50": 71.171,
+      "p95": 242.354,
+      "p99": 525.273
+    },
+    "recall_plus_context_ms": {
+      "count": 200,
+      "max": 484.523,
+      "mean": 86.379,
+      "p50": 76.067,
+      "p95": 149.686,
+      "p99": 255.927
+    }
+  },
+  "rss": {
+    "max_rss_bytes_after_open": 54296576,
+    "max_rss_bytes_after_queries": 942817280,
+    "max_rss_bytes_before_open": 49135616,
+    "note": "process-cold: new process and SQLite cache; the OS page cache was not dropped",
+    "open_ms": 9.6,
+    "process_cold_first_context_ms": [
+      7620.4,
+      228.3,
+      100.1,
+      195.6,
+      197.0
+    ],
+    "vector_index": {
+      "bytes": 298982223,
+      "delta_updates": 0,
+      "full_loads": 2,
+      "numpy": true,
+      "partitions": 2,
+      "vectors": 289431
+    },
+    "warm_ms": null
+  },
+  "rss_warmed": {
+    "max_rss_bytes_after_open": 856129536,
+    "max_rss_bytes_after_queries": 856129536,
+    "max_rss_bytes_before_open": 49364992,
+    "note": "process-cold: new process and SQLite cache; the OS page cache was not dropped",
+    "open_ms": 10.3,
+    "process_cold_first_context_ms": [
+      466.1,
+      87.0,
+      94.9,
+      182.4,
+      190.7
+    ],
+    "vector_index": {
+      "bytes": 352412082,
+      "delta_updates": 0,
+      "full_loads": 4,
+      "numpy": true,
+      "partitions": 4,
+      "vectors": 341154
+    },
+    "warm_ms": 9707.8
+  },
+  "store_files_bytes": {
+    "memory.sqlite3": 1908719616,
+    "memory.sqlite3-shm": 32768,
+    "memory.sqlite3-wal": 119512
+  },
+  "working_context": {
+    "context_cache_hit": {
+      "count": 200,
+      "max": 4.531,
+      "mean": 0.262,
+      "p50": 0.223,
+      "p95": 0.361,
+      "p99": 0.552
+    },
+    "context_cache_invalidated": {
+      "count": 200,
+      "max": 90.334,
+      "mean": 30.1,
+      "p50": 27.275,
+      "p95": 44.525,
+      "p99": 72.901
+    },
+    "note": "measured value is context_cache_invalidated; SQLite page cache warm",
+    "pinned_items": 10,
+    "request": {
+      "activity_id": "bench-activity",
+      "max_tokens": 1500,
+      "project_id": "elzu-0",
+      "relevant_limit": 0
+    },
+    "required_items": 0,
+    "working_items": 0
+  },
+  "write_amplification": {
+    "captures": 20,
+    "corrections": 20,
+    "memories_rewritten_by_one_correction": 1,
+    "page_size": 4096,
+    "rows_by_label_during_captures": {
+      "capture": 710,
+      "extract": 120,
+      "job.lease": 20
+    },
+    "rows_changed_per_capture_and_extraction": 42.5,
+    "rows_changed_per_correction": 31.5,
+    "wal_pages_per_capture_and_extraction": 72.2,
+    "wal_pages_per_correction": 84.8
+  }
+}

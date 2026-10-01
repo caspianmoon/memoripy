@@ -8,6 +8,7 @@ import math
 import os
 import re
 import shutil
+import struct
 import tempfile
 import threading
 import unicodedata
@@ -127,6 +128,9 @@ def cosine_similarity(left: Sequence[float] | None, right: Sequence[float] | Non
     return numerator / (left_norm * right_norm)
 
 
+_EMBED_SLOTS = struct.Struct(">" + "HBx" * 8)
+
+
 def hashed_embedding(text: str, dimensions: int = 128) -> list[float]:
     dimensions = max(int(dimensions), 8)
     buckets = [0.0] * dimensions
@@ -136,10 +140,10 @@ def hashed_embedding(text: str, dimensions: int = 128) -> list[float]:
         return buckets
     for feature, weight in features:
         digest = hashlib.blake2b(feature.encode("utf-8"), digest_size=32).digest()
-        for offset in range(0, len(digest), 4):
-            index = int.from_bytes(digest[offset : offset + 2], "big") % dimensions
-            sign = 1.0 if digest[offset + 2] % 2 == 0 else -1.0
-            buckets[index] += sign * weight
+        # Eight (2-byte index, 1-byte sign, 1 unused byte) slots per digest.
+        values = _EMBED_SLOTS.unpack(digest)
+        for slot in range(0, 16, 2):
+            buckets[values[slot] % dimensions] += weight if values[slot + 1] % 2 == 0 else -weight
     scale = math.sqrt(sum(value * value for value in buckets)) or 1.0
     return [value / scale for value in buckets]
 

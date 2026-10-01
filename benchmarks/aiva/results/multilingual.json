@@ -1,0 +1,286 @@
+{
+  "benchmark": "aiva-multilingual",
+  "dataset": {
+    "by_language": {
+      "az": 10,
+      "en": 17,
+      "mixed": 7,
+      "tr": 13
+    },
+    "cases": 47,
+    "labeling": "author-labeled synthetic sentences; not blind-reviewed; expectations include forms the parser may not support"
+  },
+  "environment": {
+    "cpu_model": "Apple M3 Pro",
+    "filesystem": null,
+    "git": {
+      "commit": "42316ca5d49f7df3d91afbf93e65871b33c588ad",
+      "note": "uncommitted changes were present; results describe the working tree, not the commit alone",
+      "working_tree_dirty": true
+    },
+    "logical_cpus": 11,
+    "machine": "arm64",
+    "matches_reference_environment": false,
+    "memory_bytes": 19327352832,
+    "numpy": "2.5.3",
+    "platform": "macOS-26.7.1-arm64-arm-64bit-Mach-O",
+    "python": "3.13.2",
+    "python_implementation": "CPython",
+    "recorded_at": "2026-10-01T11:30:06.281288+00:00",
+    "reference_environment": "plan §14.2: 2 vCPU, 4 GiB RAM, local SSD, no GPU",
+    "sqlite": {
+      "compile_options": [
+        "ATOMIC_INTRINSICS=1",
+        "COMPILER=clang-21.0.0",
+        "DEFAULT_AUTOVACUUM",
+        "DEFAULT_CACHE_SIZE=-2000",
+        "DEFAULT_FILE_FORMAT=4",
+        "DEFAULT_JOURNAL_SIZE_LIMIT=-1",
+        "DEFAULT_MMAP_SIZE=0",
+        "DEFAULT_PAGE_SIZE=4096",
+        "DEFAULT_PCACHE_INITSZ=20",
+        "DEFAULT_RECURSIVE_TRIGGERS",
+        "DEFAULT_SECTOR_SIZE=4096",
+        "DEFAULT_SYNCHRONOUS=2",
+        "DEFAULT_WAL_AUTOCHECKPOINT=1000",
+        "DEFAULT_WAL_SYNCHRONOUS=2",
+        "DEFAULT_WORKER_THREADS=0",
+        "DIRECT_OVERFLOW_READ",
+        "ENABLE_API_ARMOR",
+        "ENABLE_COLUMN_METADATA",
+        "ENABLE_DBSTAT_VTAB",
+        "ENABLE_FTS3",
+        "ENABLE_FTS3_PARENTHESIS",
+        "ENABLE_FTS5",
+        "ENABLE_GEOPOLY",
+        "ENABLE_MATH_FUNCTIONS",
+        "ENABLE_MEMORY_MANAGEMENT",
+        "ENABLE_PERCENTILE",
+        "ENABLE_PREUPDATE_HOOK",
+        "ENABLE_RTREE",
+        "ENABLE_SESSION",
+        "ENABLE_STAT4",
+        "ENABLE_UNLOCK_NOTIFY",
+        "MALLOC_SOFT_LIMIT=1024",
+        "MAX_ATTACHED=10",
+        "MAX_COLUMN=2000",
+        "MAX_COMPOUND_SELECT=500",
+        "MAX_DEFAULT_PAGE_SIZE=8192",
+        "MAX_EXPR_DEPTH=1000",
+        "MAX_FUNCTION_ARG=1000",
+        "MAX_LENGTH=1000000000",
+        "MAX_LIKE_PATTERN_LENGTH=50000",
+        "MAX_MMAP_SIZE=0x7fff0000",
+        "MAX_PAGE_COUNT=0xfffffffe",
+        "MAX_PAGE_SIZE=65536",
+        "MAX_SQL_LENGTH=1000000000",
+        "MAX_TRIGGER_DEPTH=1000",
+        "MAX_VARIABLE_NUMBER=250000",
+        "MAX_VDBE_OP=250000000",
+        "MAX_WORKER_THREADS=8",
+        "MUTEX_PTHREADS",
+        "SYSTEM_MALLOC",
+        "TEMP_STORE=1",
+        "THREADSAFE=1",
+        "USE_URI"
+      ],
+      "version": "3.53.0"
+    }
+  },
+  "extraction": {
+    "az": {
+      "errors": [
+        {
+          "class": "missed",
+          "expected": [
+            "favorite:drink",
+            "çay"
+          ],
+          "produced": [],
+          "text": "Ən sevdiyim içki çaydır."
+        }
+      ],
+      "expected_items": 8,
+      "negatives_abstained": "2/2",
+      "precision": 1.0,
+      "precision_ci95": [
+        0.646,
+        1.0
+      ],
+      "produced_items": 7,
+      "recall": 0.875,
+      "recall_ci95": [
+        0.529,
+        0.978
+      ],
+      "sentences": 10,
+      "spans_exact": "7/7",
+      "true_positive": 7
+    },
+    "en": {
+      "errors": [],
+      "expected_items": 14,
+      "negatives_abstained": "3/3",
+      "precision": 1.0,
+      "precision_ci95": [
+        0.785,
+        1.0
+      ],
+      "produced_items": 14,
+      "recall": 1.0,
+      "recall_ci95": [
+        0.785,
+        1.0
+      ],
+      "sentences": 17,
+      "spans_exact": "14/14",
+      "true_positive": 14
+    },
+    "mixed": {
+      "errors": [
+        {
+          "class": "wrong_interpretation",
+          "expected": [
+            "must_not",
+            "delete"
+          ],
+          "produced": [
+            [
+              "constraint",
+              "must_not",
+              "renders",
+              null
+            ]
+          ],
+          "text": "Asla delete the raw renders."
+        }
+      ],
+      "expected_items": 6,
+      "negatives_abstained": "1/1",
+      "precision": 0.833,
+      "precision_ci95": [
+        0.436,
+        0.97
+      ],
+      "produced_items": 6,
+      "recall": 0.833,
+      "recall_ci95": [
+        0.436,
+        0.97
+      ],
+      "sentences": 7,
+      "spans_exact": "5/5",
+      "true_positive": 5
+    },
+    "tr": {
+      "errors": [
+        {
+          "class": "missed",
+          "expected": [
+            "favorite:drink",
+            "çay"
+          ],
+          "produced": [],
+          "text": "En sevdiğim içecek çay."
+        },
+        {
+          "class": "missed",
+          "expected": [
+            "prefer",
+            "renk"
+          ],
+          "produced": [],
+          "text": "Sıcak renkleri tercih ederim."
+        },
+        {
+          "class": "missed",
+          "expected": [
+            "decided",
+            "kullan"
+          ],
+          "produced": [],
+          "text": "Kapak için risograf kullanmaya karar verdik."
+        }
+      ],
+      "expected_items": 11,
+      "negatives_abstained": "2/2",
+      "precision": 1.0,
+      "precision_ci95": [
+        0.676,
+        1.0
+      ],
+      "produced_items": 8,
+      "recall": 0.727,
+      "recall_ci95": [
+        0.434,
+        0.903
+      ],
+      "sentences": 13,
+      "spans_exact": "8/8",
+      "true_positive": 8
+    }
+  },
+  "extractor": "deterministic parser (no assisted extraction model)",
+  "limits": [
+    "A few dozen sentences per language is a regression baseline, not a coverage claim for any language.",
+    "Only the listed Turkish and Azerbaijani forms are targeted by the parser; other forms are expected to be missed and are reported."
+  ],
+  "recall": {
+    "az": {
+      "misses": [],
+      "questions": 8,
+      "recall_at_5_memory_or_evidence": 1.0,
+      "recall_at_5_memory_or_evidence_ci95": [
+        0.676,
+        1.0
+      ],
+      "recall_at_5_structured_memory": 0.875,
+      "recall_at_5_structured_memory_ci95": [
+        0.529,
+        0.978
+      ]
+    },
+    "en": {
+      "misses": [],
+      "questions": 14,
+      "recall_at_5_memory_or_evidence": 1.0,
+      "recall_at_5_memory_or_evidence_ci95": [
+        0.785,
+        1.0
+      ],
+      "recall_at_5_structured_memory": 1.0,
+      "recall_at_5_structured_memory_ci95": [
+        0.785,
+        1.0
+      ]
+    },
+    "mixed": {
+      "misses": [],
+      "questions": 6,
+      "recall_at_5_memory_or_evidence": 1.0,
+      "recall_at_5_memory_or_evidence_ci95": [
+        0.61,
+        1.0
+      ],
+      "recall_at_5_structured_memory": 1.0,
+      "recall_at_5_structured_memory_ci95": [
+        0.61,
+        1.0
+      ]
+    },
+    "tr": {
+      "misses": [],
+      "questions": 11,
+      "recall_at_5_memory_or_evidence": 1.0,
+      "recall_at_5_memory_or_evidence_ci95": [
+        0.741,
+        1.0
+      ],
+      "recall_at_5_structured_memory": 0.727,
+      "recall_at_5_structured_memory_ci95": [
+        0.434,
+        0.903
+      ]
+    }
+  }
+}

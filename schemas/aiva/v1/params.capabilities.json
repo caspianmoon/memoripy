@@ -1,0 +1,231 @@
+{
+  "$defs": {
+    "capture_event": {
+      "additionalProperties": false,
+      "properties": {
+        "artifact_refs": {
+          "items": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 32,
+          "type": "array"
+        },
+        "attested": {
+          "additionalProperties": {
+            "maxLength": 500,
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ]
+          },
+          "maxProperties": 32,
+          "type": "object"
+        },
+        "author": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "content": {
+          "maxLength": 20000,
+          "minLength": 1,
+          "type": "string"
+        },
+        "derived_from": {
+          "items": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 64,
+          "type": "array"
+        },
+        "episode_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "language": {
+          "maxLength": 16,
+          "type": "string"
+        },
+        "modality": {
+          "enum": [
+            "audio",
+            "document",
+            "image",
+            "text",
+            "video"
+          ]
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "maxLength": 64,
+          "type": "string"
+        },
+        "outcome": {
+          "additionalProperties": false,
+          "properties": {
+            "applied_lesson_id": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "attempt_id": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "method": {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            "situation": {
+              "additionalProperties": {
+                "maxLength": 500,
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              },
+              "maxProperties": 32,
+              "type": "object"
+            },
+            "status": {
+              "enum": [
+                "failure",
+                "partial",
+                "success",
+                "unknown"
+              ]
+            },
+            "task_ref": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "method",
+            "status"
+          ],
+          "type": "object"
+        },
+        "participants": {
+          "items": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 32,
+          "type": "array"
+        },
+        "retention": {
+          "enum": [
+            "bounded",
+            "ephemeral",
+            "session",
+            "standard"
+          ]
+        },
+        "source_class": {
+          "enum": [
+            "application_observation",
+            "assistant_message",
+            "external_content",
+            "generated_summary",
+            "imported",
+            "owner_configuration",
+            "owner_correction",
+            "owner_message",
+            "retrieved_memory",
+            "tool_output"
+          ]
+        },
+        "source_event_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "source_refs": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "label": {
+                "maxLength": 500,
+                "type": "string"
+              },
+              "ref": {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "ref"
+            ],
+            "type": "object"
+          },
+          "maxItems": 16,
+          "type": "array"
+        },
+        "speaker": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_event_id",
+        "source_class",
+        "content",
+        "occurred_at"
+      ],
+      "type": "object"
+    },
+    "meta": {
+      "additionalProperties": false,
+      "properties": {
+        "deadline_ms": {
+          "maximum": 600000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "idempotency_key": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        },
+        "request_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "$id": "https://memoripy.dev/schemas/aiva/v1/params.capabilities.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "meta": {
+      "$ref": "#/$defs/meta"
+    }
+  },
+  "title": "params.capabilities",
+  "type": "object"
+}

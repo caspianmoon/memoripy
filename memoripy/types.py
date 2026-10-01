@@ -119,6 +119,8 @@ class AdmissionReason(str, Enum):
     UNTRUSTED_INSTRUCTION = "UNTRUSTED_INSTRUCTION"
     ASSISTANT_SELF_REPORT = "ASSISTANT_SELF_REPORT"
     POLICY_REQUIRES_APPROVAL = "POLICY_REQUIRES_APPROVAL"
+    PROVISIONAL_INTERPRETATION = "PROVISIONAL_INTERPRETATION"
+    DIRECTIVE_FROM_UNTRUSTED_SOURCE = "DIRECTIVE_FROM_UNTRUSTED_SOURCE"
 
 
 @dataclass(frozen=True)
@@ -636,6 +638,7 @@ class ContextPack:
     abstention_reason: str | None = None
     debug: dict[str, Any] = field(default_factory=dict)
     trace: dict[str, Any] = field(default_factory=dict)
+    usage_accounting: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -661,6 +664,7 @@ class ContextPack:
             "abstention_reason": self.abstention_reason,
             "debug": self.debug,
             "trace": self.trace,
+            "usage_accounting": self.usage_accounting,
         }
 
 

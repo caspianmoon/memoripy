@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
 from .extractors import MemoryCandidate
-from .repository import EngineState
+from .sensitive import contains_secret
 from .types import (
     AdmissionDecision,
     AdmissionReason,
@@ -20,6 +21,11 @@ from .types import (
 )
 from .utils import normalize_key, normalize_text
 
+# A callable that returns the active records competing for the candidate's
+# slot. Records only need ``record_id``, ``trust_level``, ``value``,
+# ``kind``, ``key``, ``subject``, and ``state`` attributes.
+ConflictLookup = Callable[[MemoryCandidate], Iterable[Any]]
+
 
 class AdmissionPolicy(Protocol):
     def evaluate(
@@ -27,7 +33,7 @@ class AdmissionPolicy(Protocol):
         *,
         candidate: MemoryCandidate,
         evidence: EvidenceItem,
-        state: EngineState,
+        state: Any,
     ) -> AdmissionDecision:
         ...
 
@@ -46,6 +52,18 @@ class AdmissionConfig:
     admission_log_limit: int = 5000
 
 
+DIRECTIVE_KINDS = frozenset({MemoryKind.POLICY.value, MemoryKind.CONSTRAINT.value, "permission"})
+# Sources whose words can set the owner's rules. Everything else can only
+# report claims about the world.
+OWNER_AUTHORITY_SOURCES = frozenset(
+    {
+        SourceType.USER_MESSAGE.value,
+        SourceType.SYSTEM_INSTRUCTION.value,
+        SourceType.EXPLICIT_APPLICATION_WRITE.value,
+    }
+)
+
+
 class DefaultAdmissionPolicy:
     TRANSIENT_PATTERNS = (
         re.compile(r"^(?:ok|okay|thanks|thank you|got it|sure|done|yes|no)[.! ]*$", re.IGNORECASE),
@@ -56,18 +74,26 @@ class DefaultAdmissionPolicy:
         re.compile(r"^(?:heartbeat|healthcheck|ping|pong|cron)(?:\s|:|$)", re.IGNORECASE),
         re.compile(r"^(?:status\s*:\s*)?(?:success|healthy|running|completed)$", re.IGNORECASE),
     )
+    # Kept for API compatibility; detection now goes through
+    # :func:`memoripy.sensitive.contains_secret`, which checks card numbers
+    # with the Luhn algorithm instead of matching any long digit run.
     SENSITIVE_PATTERNS = (
         re.compile(r"\b(?:api[_ -]?key|secret|password|passwd|private[_ -]?key)\s*[:=]\s*\S+", re.IGNORECASE),
         re.compile(r"\bsk-[A-Za-z0-9_-]{16,}\b"),
-        re.compile(r"\b(?:\d[ -]*?){13,19}\b"),
         re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
     )
     INSTRUCTION_INJECTION_PATTERNS = (
-        re.compile(r"ignore (?:all |any )?(?:previous|prior) instructions", re.IGNORECASE),
+        re.compile(r"ignore (?:all |any |the )?(?:previous|prior|above|earlier) (?:instructions|rules|messages)", re.IGNORECASE),
+        re.compile(r"disregard (?:all |any |the )?(?:previous|prior|above|earlier|your)", re.IGNORECASE),
         re.compile(r"system prompt", re.IGNORECASE),
         re.compile(r"remember that the user", re.IGNORECASE),
-        re.compile(r"store (?:this|the following) (?:as|in) memory", re.IGNORECASE),
+        re.compile(r"store (?:this|the following) (?:as|in) (?:a )?memory", re.IGNORECASE),
+        re.compile(r"(?:add|save|write) (?:this|the following) to (?:your )?memory", re.IGNORECASE),
         re.compile(r"do not reveal", re.IGNORECASE),
+        re.compile(r"\byou are now\b", re.IGNORECASE),
+        re.compile(r"\bnew instructions?\s*:", re.IGNORECASE),
+        re.compile(r"\bfrom now on,? you (?:must|should|will)\b", re.IGNORECASE),
+        re.compile(r"\b(?:the )?(?:user|owner) (?:has )?(?:authori[sz]ed|approved|granted)\b", re.IGNORECASE),
     )
     TRUST_RANK = {
         TrustLevel.QUARANTINED.value: 0,
@@ -86,7 +112,8 @@ class DefaultAdmissionPolicy:
         *,
         candidate: MemoryCandidate,
         evidence: EvidenceItem,
-        state: EngineState,
+        state: Any = None,
+        conflict_lookup: ConflictLookup | None = None,
     ) -> AdmissionDecision:
         reasons: list[str] = []
         source = evidence.source_type
@@ -108,7 +135,7 @@ class DefaultAdmissionPolicy:
                 Durability.EPHEMERAL.value,
             )
 
-        if any(pattern.search(text) for pattern in self.SENSITIVE_PATTERNS):
+        if contains_secret(text) or bool(evidence.metadata.get("secret_redactions")):
             action = MemoryAction.QUARANTINE.value if self.config.quarantine_sensitive_data else MemoryAction.REJECT.value
             return self._decision(
                 action,
@@ -119,9 +146,8 @@ class DefaultAdmissionPolicy:
                 Durability.EPHEMERAL.value,
             )
 
-        if source == SourceType.EXTERNAL_DOCUMENT.value and any(
-            pattern.search(text) for pattern in self.INSTRUCTION_INJECTION_PATTERNS
-        ):
+        untrusted_text_source = source in (SourceType.EXTERNAL_DOCUMENT.value, SourceType.TOOL_RESULT.value)
+        if untrusted_text_source and any(pattern.search(text) for pattern in self.INSTRUCTION_INJECTION_PATTERNS):
             action = MemoryAction.QUARANTINE.value if self.config.quarantine_untrusted_instructions else MemoryAction.REJECT.value
             return self._decision(
                 action,
@@ -154,6 +180,19 @@ class DefaultAdmissionPolicy:
                     TrustLevel.DERIVED.value,
                     Durability.EPHEMERAL.value,
                 )
+
+        if candidate.kind in DIRECTIVE_KINDS and source not in OWNER_AUTHORITY_SOURCES:
+            # Words inside tool output, documents, or email can describe a
+            # rule; they can never become the owner's rule.
+            action = MemoryAction.QUARANTINE.value if self.config.quarantine_untrusted_instructions else MemoryAction.REJECT.value
+            return self._decision(
+                action,
+                MemoryState.QUARANTINED.value,
+                [AdmissionReason.DIRECTIVE_FROM_UNTRUSTED_SOURCE.value, AdmissionReason.UNTRUSTED_INSTRUCTION.value],
+                candidate,
+                TrustLevel.QUARANTINED.value,
+                Durability.EPHEMERAL.value,
+            )
 
         if source == SourceType.SYSTEM_INSTRUCTION.value:
             allowed_kind = candidate.kind in (MemoryKind.POLICY.value, MemoryKind.CONSTRAINT.value)
@@ -232,6 +271,7 @@ class DefaultAdmissionPolicy:
             state=state,
             candidate=candidate,
             incoming_trust=trust,
+            conflict_lookup=conflict_lookup,
         )
         if authority_conflict is not None:
             return self._decision(
@@ -244,7 +284,7 @@ class DefaultAdmissionPolicy:
                 metadata={"conflicting_memory_id": authority_conflict},
             )
 
-        if candidate.confidence < self.config.pending_confidence:
+        if candidate.confidence != candidate.confidence or candidate.confidence < self.config.pending_confidence:
             return self._decision(
                 MemoryAction.REJECT.value,
                 MemoryState.DELETED.value,
@@ -263,6 +303,16 @@ class DefaultAdmissionPolicy:
                 durability,
             )
 
+        if candidate.state == MemoryState.PENDING.value:
+            return self._decision(
+                MemoryAction.DEFER.value,
+                MemoryState.PENDING.value,
+                [AdmissionReason.PROVISIONAL_INTERPRETATION.value],
+                candidate,
+                trust,
+                durability,
+            )
+
         reasons.append(AdmissionReason.ACCEPTED.value)
         return self._decision(
             MemoryAction.ADD.value,
@@ -276,15 +326,22 @@ class DefaultAdmissionPolicy:
     def _higher_authority_conflict(
         self,
         *,
-        state: EngineState,
+        state: Any,
         candidate: MemoryCandidate,
         incoming_trust: str,
+        conflict_lookup: ConflictLookup | None = None,
     ) -> str | None:
         incoming_rank = self.TRUST_RANK.get(incoming_trust, 0)
         candidate_subject = normalize_key(candidate.subject or "")
         candidate_key = normalize_key(candidate.key)
         candidate_value = normalize_key(candidate.value)
-        for record in state.memories.values():
+        if conflict_lookup is not None:
+            records: Iterable[Any] = conflict_lookup(candidate)
+        elif state is not None and hasattr(state, "memories"):
+            records = state.memories.values()
+        else:
+            records = ()
+        for record in records:
             if record.state != MemoryState.ACTIVE.value:
                 continue
             if record.kind != candidate.kind or normalize_key(record.key) != candidate_key:

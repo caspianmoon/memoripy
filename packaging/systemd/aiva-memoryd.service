@@ -1,0 +1,66 @@
+# AIVA memory service (memory only). Separated-identity deployment:
+#   - aiva-memoryd runs as its own user, aiva-memory, and owns the store.
+#   - The broker (AIVA core) is a member of aiva-memory-clients and can reach
+#     the socket; untrusted workers are not members and have no path to it.
+#   - Only the broker and aiva-memoryd can read the broker key.
+# See docs/aiva/operations.md and docs/aiva/threat-model.md.
+
+[Unit]
+Description=AIVA memory service
+Documentation=https://github.com/caspianmoon/memoripy_aiva/tree/master/docs/aiva
+After=local-fs.target
+Requires=aiva-memoryd.socket
+
+[Service]
+Type=notify
+User=aiva-memory
+Group=aiva-memory
+RuntimeDirectory=aiva-memory
+RuntimeDirectoryMode=0750
+StateDirectory=aiva-memory
+StateDirectoryMode=0700
+ConfigurationDirectory=aiva-memory
+ConfigurationDirectoryMode=0750
+ExecStart=/usr/bin/aiva-memoryd serve \
+    --store ${STATE_DIRECTORY}/store \
+    --socket ${RUNTIME_DIRECTORY}/memory.sock \
+    --broker-key ${CONFIGURATION_DIRECTORY}/broker.key \
+    --config ${CONFIGURATION_DIRECTORY}/config.json \
+    --socket-mode 660 \
+    --allow-group-read-key
+UMask=0077
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=30
+
+# No TCP: the service is reached only through its Unix socket. If the owner
+# configures a remote embedding or extraction provider, widen these two lines
+# for that provider only (for example IPAddressAllow=<provider address>).
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectHostname=yes
+ProtectClock=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+[Install]
+WantedBy=multi-user.target

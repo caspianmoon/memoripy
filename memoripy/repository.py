@@ -24,6 +24,26 @@ class MemoryRepositoryError(RuntimeError):
     pass
 
 
+class IdempotencyConflictError(MemoryRepositoryError):
+    """An idempotency key was reused for a different request payload."""
+
+    code = "idempotency_conflict"
+
+    def __init__(self, message: str, *, key: str | None = None):
+        super().__init__(message)
+        self.key = key
+
+
+def check_idempotency_entry(entry: dict[str, Any], request_digest: str | None, key: str) -> None:
+    """Refuse to replay a stored result for a request with a different payload."""
+
+    stored = entry.get("request_digest")
+    if request_digest and stored and stored != request_digest:
+        raise IdempotencyConflictError(
+            f"Idempotency key {key!r} was already used for a different request", key=key
+        )
+
+
 class MemoryCorruptionError(MemoryRepositoryError):
     def __init__(self, message: str, *, state_path: str | None = None, backup_path: str | None = None):
         super().__init__(message)
@@ -133,6 +153,7 @@ class BaseRepository:
         operation_name: str,
         idempotency_key: str | None,
         operation: Callable[[EngineState], tuple[Any, list[dict[str, Any]]]],
+        request_digest: str | None = None,
     ) -> Any:
         raise NotImplementedError
 
@@ -165,10 +186,12 @@ class InMemoryRepository(BaseRepository):
         operation_name: str,
         idempotency_key: str | None,
         operation: Callable[[EngineState], tuple[Any, list[dict[str, Any]]]],
+        request_digest: str | None = None,
     ) -> Any:
         with self._lock:
             key = f"{operation_name}:{idempotency_key}" if idempotency_key else None
             if key and key in self._state.idempotency:
+                check_idempotency_entry(self._state.idempotency[key], request_digest, key)
                 return deep_copy_json(self._state.idempotency[key]["result"])
             working_state = EngineState.from_dict(self._state.to_dict())
             result, events = operation(working_state)
@@ -176,6 +199,7 @@ class InMemoryRepository(BaseRepository):
                 working_state.idempotency[key] = {
                     "result": deep_copy_json(result),
                     "events": deep_copy_json(events),
+                    "request_digest": request_digest,
                 }
             working_state.validate()
             self._state = working_state
@@ -310,11 +334,13 @@ class FileMemoryRepository(BaseRepository):
         operation_name: str,
         idempotency_key: str | None,
         operation: Callable[[EngineState], tuple[Any, list[dict[str, Any]]]],
+        request_digest: str | None = None,
     ) -> Any:
         with file_lock(self.lock_path):
             state = self._read_state_unlocked()
             key = f"{operation_name}:{idempotency_key}" if idempotency_key else None
             if key and key in state.idempotency:
+                check_idempotency_entry(state.idempotency[key], request_digest, key)
                 return deep_copy_json(state.idempotency[key]["result"])
 
             working_state = EngineState.from_dict(state.to_dict())
@@ -323,6 +349,7 @@ class FileMemoryRepository(BaseRepository):
                 working_state.idempotency[key] = {
                     "result": deep_copy_json(result),
                     "events": deep_copy_json(events),
+                    "request_digest": request_digest,
                 }
             working_state.validate()
 

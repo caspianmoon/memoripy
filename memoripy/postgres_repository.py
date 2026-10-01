@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from .repository import BaseRepository, EngineState
+from .repository import BaseRepository, EngineState, check_idempotency_entry
 from .utils import deep_copy_json, utc_now
 
 
@@ -100,11 +100,13 @@ class PostgresRepository(BaseRepository):
         operation_name: str,
         idempotency_key: str | None,
         operation: Callable[[EngineState], tuple[Any, list[dict[str, Any]]]],
+        request_digest: str | None = None,
     ) -> Any:
         with self._engine.begin() as connection:
             state = self._load_state_for_update(connection)
             key = f"{operation_name}:{idempotency_key}" if idempotency_key else None
             if key and key in state.idempotency:
+                check_idempotency_entry(state.idempotency[key], request_digest, key)
                 return deep_copy_json(state.idempotency[key]["result"])
 
             working_state = EngineState.from_dict(state.to_dict())
@@ -113,6 +115,7 @@ class PostgresRepository(BaseRepository):
                 working_state.idempotency[key] = {
                     "result": deep_copy_json(result),
                     "events": deep_copy_json(events),
+                    "request_digest": request_digest,
                 }
             working_state.validate()
 

@@ -1,0 +1,9 @@
+[package]
+name = "aiva-memory-client-example"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Minimal interoperability example: a Rust client for aiva-memoryd (IPC v1). Not a memory implementation."
+publish = false
+
+[dependencies]

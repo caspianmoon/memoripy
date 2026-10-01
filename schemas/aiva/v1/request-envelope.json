@@ -1,0 +1,31 @@
+{
+  "$id": "https://memoripy.dev/schemas/aiva/v1/request-envelope.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "maxLength": 200,
+      "type": [
+        "string",
+        "integer"
+      ]
+    },
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "method": {
+      "maxLength": 64,
+      "minLength": 1,
+      "type": "string"
+    },
+    "params": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "jsonrpc",
+    "method"
+  ],
+  "title": "request-envelope",
+  "type": "object"
+}

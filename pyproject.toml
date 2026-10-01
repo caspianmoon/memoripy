@@ -67,8 +67,13 @@ postgres = [
   "psycopg[binary]>=3.1,<4.0",
   "pgvector>=0.2,<1.0",
 ]
+aiva = [
+  # Optional: batched exact vector search. The AIVA profile works without it.
+  "numpy>=1.24",
+]
 dev = [
   "build>=1.2,<2.0",
+  "hypothesis>=6.100,<7",
   "pytest>=8.0,<9.0",
   "ruff>=0.5,<1.0",
   "twine>=5.1,<7.0",
@@ -76,6 +81,8 @@ dev = [
 
 [project.scripts]
 memoripy = "memoripy.cli:main"
+aiva-memoryd = "memoripy.aiva.daemon:main"
+aiva-memory = "memoripy.aiva.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/caspianmoon/memoripy"

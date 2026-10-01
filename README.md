@@ -533,6 +533,7 @@ ruff check memoripy tests
 - [Release process](./docs/releasing.md)
 - [Migration from v3](./docs/migration-v3-v4.md)
 - [API reference](./docs/api-reference.md)
+- [AIVA profile: local memory service, semantics, erasure, operations](./docs/aiva/README.md)
 
 ## License
 

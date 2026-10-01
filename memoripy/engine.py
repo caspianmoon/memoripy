@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 import math
 import time
 from collections import defaultdict
@@ -12,6 +13,7 @@ from .extractors import DefaultMemoryExtractor, MemoryCandidate
 from .pipeline import MemoryPipelineConfig
 from .repository import BaseRepository, EngineState, InMemoryRepository
 from .retrieval import TRUST_SCORE, rank_records
+from .sensitive import redact_secrets
 from .types import (
     AdmissionDecision,
     AdmissionReason,
@@ -75,6 +77,23 @@ class MemoryEngine:
         self.reranker = self.pipeline.reranker
         self.asset_processor = self.pipeline.asset_processor
         self.brain = self.pipeline.brain
+        # "not_configured" means the deterministic hashed space is used on
+        # purpose. With a configured model, failures are counted and the
+        # affected records get no vector instead of an incompatible one.
+        self.embedding_status = "not_configured" if embedding_model is None else "ok"
+        self.embedding_failures = 0
+        self._repository_accepts_digest = _accepts_request_digest(self.repository)
+
+    def _transaction(
+        self,
+        operation_name: str,
+        idempotency_key: str | None,
+        operation: Any,
+        request_digest: str | None = None,
+    ) -> Any:
+        if idempotency_key and request_digest is not None and self._repository_accepts_digest:
+            return self.repository.transaction(operation_name, idempotency_key, operation, request_digest=request_digest)
+        return self.repository.transaction(operation_name, idempotency_key, operation)
 
     def add(
         self,
@@ -247,45 +266,35 @@ class MemoryEngine:
         else:
             resolved_filters.track_usage = bool(self.pipeline.default_track_usage)
 
-        if not resolved_filters.track_usage:
-            state = self.repository.load_state()
-            ranked, retrieval_trace = self._rank(
-                state=state,
-                query=normalized_query,
-                filters=resolved_filters,
-                intent=intent,
+        # Recall is read-only: it ranks a snapshot. Usage counters are
+        # accounted afterwards in a separate, best-effort transaction whose
+        # failure is reported but never fails or changes the read.
+        state = self.repository.load_state()
+        if resolved_filters.track_usage:
+            self._prepare_brain_state(state)
+        ranked, retrieval_trace = self._rank(
+            state=state,
+            query=normalized_query,
+            filters=resolved_filters,
+            intent=intent,
+        )
+        payload = self._build_search_payload(
+            state=state,
+            query=normalized_query,
+            filters=resolved_filters,
+            ranked=ranked,
+            retrieval_trace=retrieval_trace,
+            include_trace=self._should_include_trace(include_trace),
+        )
+        if resolved_filters.track_usage:
+            payload["usage_accounting"] = self._account_usage(
+                retrieved=[
+                    (self._base_record_id(record.record_id), float(breakdown.get("exact", 0.0)))
+                    for _, record, breakdown, _ in ranked[: resolved_filters.limit]
+                ],
+                included=[],
             )
-            return self._build_search_payload(
-                state=state,
-                query=normalized_query,
-                filters=resolved_filters,
-                ranked=ranked,
-                retrieval_trace=retrieval_trace,
-                include_trace=self._should_include_trace(include_trace),
-            )
-
-        def operation(state: EngineState) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-            dormancy_events = self._prepare_brain_state(state)
-            ranked, retrieval_trace = self._rank(
-                state=state,
-                query=normalized_query,
-                filters=resolved_filters,
-                intent=intent,
-            )
-            retrieval_events = self._touch_retrieval_hits(state=state, ranked=ranked[: resolved_filters.limit])
-            if dormancy_events or retrieval_events:
-                self._rebuild_projections(state)
-            payload = self._build_search_payload(
-                state=state,
-                query=normalized_query,
-                filters=resolved_filters,
-                ranked=ranked,
-                retrieval_trace=retrieval_trace,
-                include_trace=self._should_include_trace(include_trace),
-            )
-            return payload, [*dormancy_events, *retrieval_events]
-
-        return self.repository.transaction("search", None, operation)
+        return payload
 
     def build_context(
         self,
@@ -332,55 +341,57 @@ class MemoryEngine:
         else:
             resolved_filters.track_usage = bool(self.pipeline.default_track_usage)
 
-        if not resolved_filters.track_usage:
-            state = self.repository.load_state()
-            ranked, retrieval_trace = self._rank(
-                state=state,
-                query=resolved_query,
-                filters=resolved_filters,
-                intent=intent,
+        state = self.repository.load_state()
+        if resolved_filters.track_usage:
+            self._prepare_brain_state(state)
+        ranked, retrieval_trace = self._rank(
+            state=state,
+            query=resolved_query,
+            filters=resolved_filters,
+            intent=intent,
+        )
+        pack, selected = self._assemble_context_pack(
+            state=state,
+            query=resolved_query,
+            filters=resolved_filters,
+            intent=intent,
+            ranked=ranked,
+            retrieval_trace=retrieval_trace,
+            limit=limit,
+            max_tokens=max_tokens,
+            include_debug=include_debug,
+            include_trace=self._should_include_trace(include_trace),
+            context_policy=context_policy,
+        )
+        if resolved_filters.track_usage:
+            pack.usage_accounting = self._account_usage(
+                retrieved=[],
+                included=[self._base_record_id(record.record_id) for _, record, _, _ in selected],
             )
-            return self._assemble_context_pack(
-                state=state,
-                query=resolved_query,
-                filters=resolved_filters,
-                intent=intent,
-                ranked=ranked,
-                retrieval_trace=retrieval_trace,
-                limit=limit,
-                max_tokens=max_tokens,
-                include_debug=include_debug,
-                include_trace=self._should_include_trace(include_trace),
-                context_policy=context_policy,
-            )[0]
+        return pack
 
-        def operation(state: EngineState) -> tuple[ContextPack, list[dict[str, Any]]]:
+    def _account_usage(self, *, retrieved: list[tuple[str, float]], included: list[str]) -> str:
+        """Record retrieval telemetry separately from the read.
+
+        Returns ``recorded`` or ``failed:<reason>``. Telemetry is not
+        evidence: it never corroborates a memory or changes its truth.
+        """
+
+        def operation(state: EngineState) -> tuple[dict[str, Any], list[dict[str, Any]]]:
             dormancy_events = self._prepare_brain_state(state)
-            ranked, retrieval_trace = self._rank(
-                state=state,
-                query=resolved_query,
-                filters=resolved_filters,
-                intent=intent,
-            )
-            pack, selected = self._assemble_context_pack(
-                state=state,
-                query=resolved_query,
-                filters=resolved_filters,
-                intent=intent,
-                ranked=ranked,
-                retrieval_trace=retrieval_trace,
-                limit=limit,
-                max_tokens=max_tokens,
-                include_debug=include_debug,
-                include_trace=self._should_include_trace(include_trace),
-                context_policy=context_policy,
-            )
-            events = self._touch_context_inclusions(state=state, ranked=selected)
-            if dormancy_events or events:
+            retrieval_events = self._touch_retrieval_ids(state=state, items=retrieved)
+            inclusion_events = self._touch_context_inclusion_ids(state=state, record_ids=included)
+            if dormancy_events or retrieval_events or inclusion_events:
                 self._rebuild_projections(state)
-            return pack, [*dormancy_events, *events]
+            return {"status": "recorded"}, [*dormancy_events, *retrieval_events, *inclusion_events]
 
-        return self.repository.transaction("build_context", None, operation)
+        if not retrieved and not included and not self._brain_enabled():
+            return "not_needed"
+        try:
+            self.repository.transaction("usage", None, operation)
+        except Exception as exc:  # noqa: BLE001 - telemetry must never fail a read
+            return f"failed:{type(exc).__name__}"
+        return "recorded"
 
     def get(self, memory_id: str) -> dict[str, Any]:
         state = self.repository.load_state()
@@ -511,7 +522,7 @@ class MemoryEngine:
                 "projection_status": ProjectionStatus.from_dict(state.projections.get("status")).to_dict(),
             }, [{"type": "memory_deleted", "memory_id": memory_id, "version_id": version_id}]
 
-        return self.repository.transaction("delete", idempotency_key, operation)
+        return self._transaction("delete", idempotency_key, operation, stable_hash("delete", memory_id))
 
     def forget(self, *, memory_id: str, idempotency_key: str | None = None) -> dict[str, Any]:
         return self.delete(memory_id=memory_id, idempotency_key=idempotency_key)
@@ -603,7 +614,7 @@ class MemoryEngine:
                 "projection_status": ProjectionStatus.from_dict(state.projections.get("status")).to_dict(),
             }, events
 
-        return self.repository.transaction("delete_all", idempotency_key, operation)
+        return self._transaction("delete_all", idempotency_key, operation, stable_hash("delete_all", resolved.to_dict()))
 
     def history(self, memory_id: str) -> dict[str, Any]:
         state = self.repository.load_state()
@@ -698,7 +709,7 @@ class MemoryEngine:
                 },
             }, [{"type": "memory_feedback", "memory_id": memory_id, "outcome": outcome}]
 
-        return self.repository.transaction("feedback", idempotency_key, operation)
+        return self._transaction("feedback", idempotency_key, operation, stable_hash("feedback", memory_id, outcome))
 
     def export(self) -> dict[str, Any]:
         return self.repository.export_state()
@@ -737,7 +748,7 @@ class MemoryEngine:
                 "projection_status": ProjectionStatus.from_dict(state.projections.get("status")).to_dict(),
             }, [{"type": "snapshot_merged", "memory_count": len(incoming.memories)}]
 
-        return self.repository.transaction("import", idempotency_key, operation)
+        return self._transaction("import", idempotency_key, operation, stable_hash("import", mode, payload))
 
     def consolidate(
         self,
@@ -883,7 +894,9 @@ class MemoryEngine:
                 "projection_status": ProjectionStatus.from_dict(state.projections.get("status")).to_dict(),
             }, [*events, *dormancy_events]
 
-        return self.repository.transaction("consolidate", idempotency_key, operation)
+        return self._transaction(
+            "consolidate", idempotency_key, operation, stable_hash("consolidate", resolved_scope.to_dict(), limit, budget_ms)
+        )
 
     def chat_completion(
         self,
@@ -942,16 +955,29 @@ class MemoryEngine:
 
         if store:
             store_key = f"{idempotency_key}:store" if idempotency_key else None
-            self.capture(
-                messages=[*normalized_messages, assistant_message],
-                events=tool_events,
+            store_scope = self._scope(
                 user_id=user_id,
                 agent_id=agent_id,
                 run_id=run_id,
                 project_id=project_id,
                 organization_id=organization_id,
                 namespace=namespace,
+            )
+            # The digest covers the caller's input, not the model's reply,
+            # so retrying the same request is not treated as a conflict.
+            self._ingest(
+                operation_name="capture",
                 idempotency_key=store_key,
+                scope=store_scope,
+                ingestion_items=self._normalize_capture_items(
+                    messages=[*normalized_messages, assistant_message], events=tool_events, items=None
+                ),
+                strategy="v4",
+                request_digest=(
+                    stable_hash("chat_store", store_scope.to_dict(), normalized_messages, tool_events or [])
+                    if store_key
+                    else None
+                ),
             )
 
         memory_results = self._memory_results_from_context_pack(pack=pack, limit=limit)
@@ -978,7 +1004,13 @@ class MemoryEngine:
         scope: MemoryScope,
         ingestion_items: list[IngestionItem],
         strategy: str,
+        request_digest: str | None = None,
     ) -> dict[str, Any]:
+        if request_digest is None and idempotency_key:
+            request_digest = stable_hash(
+                operation_name, strategy, scope.to_dict(), [item.to_dict() for item in ingestion_items]
+            )
+
         def operation(state: EngineState) -> tuple[dict[str, Any], list[dict[str, Any]]]:
             events: list[dict[str, Any]] = []
             evidence_items = [self._build_evidence_item(item, scope) for item in ingestion_items]
@@ -1085,7 +1117,7 @@ class MemoryEngine:
                 "projection_status": ProjectionStatus.from_dict(state.projections.get("status")).to_dict(),
             }, events
 
-        return self.repository.transaction(operation_name, idempotency_key, operation)
+        return self._transaction(operation_name, idempotency_key, operation, request_digest)
 
     def _apply_candidate(
         self,
@@ -1793,7 +1825,9 @@ class MemoryEngine:
                 *outcome["events"],
             ]
 
-        return self.repository.transaction(operation_name, idempotency_key, operation)
+        return self._transaction(
+            operation_name, idempotency_key, operation, stable_hash(operation_name, memory_id, payload)
+        )
 
     def _normalize_ingestion_items(
         self,
@@ -1932,6 +1966,14 @@ class MemoryEngine:
             or attributes.get("summary")
             or ""
         )
+        # Secrets are redacted before anything is stored, including evidence
+        # that admission will quarantine: quarantine never retains a key.
+        redaction = redact_secrets(text)
+        if redaction.redacted:
+            text = normalize_text(redaction.text)
+            metadata["secret_redactions"] = redaction.to_dict()
+        metadata = _redact_mapping(metadata)
+        attributes = _redact_mapping(attributes)
         event_type = item.event_type or EventType.INGESTION.value
         source_type = item.source_type or self._source_from_event(event_type, item.role)
         trust_level = item.trust_level or self._trust_from_source(source_type)
@@ -2132,7 +2174,7 @@ class MemoryEngine:
             "consolidation": consolidation,
             "status": ProjectionStatus(
                 lexical_current=True,
-                vector_current=True,
+                vector_current=not (self.embedding_model is not None and any(not record.embedding for record in active)),
                 graph_current=True,
                 temporal_current=True,
                 last_projected_at=utc_now(),
@@ -2218,21 +2260,29 @@ class MemoryEngine:
         state: EngineState,
         ranked: list[tuple[float, MemoryRecord, dict[str, float], RetrievalReceipt]],
     ) -> list[dict[str, Any]]:
+        return self._touch_retrieval_ids(
+            state=state,
+            items=[
+                (self._base_record_id(record.record_id), float(breakdown.get("exact", 0.0)))
+                for _, record, breakdown, _ in ranked
+            ],
+        )
+
+    def _touch_retrieval_ids(self, *, state: EngineState, items: list[tuple[str, float]]) -> list[dict[str, Any]]:
         now = utc_now()
         events: list[dict[str, Any]] = []
-        for _, materialized, breakdown, _ in ranked:
-            record_id = self._base_record_id(materialized.record_id)
+        for record_id, exact in items:
             record = state.memories.get(record_id)
             if record is None:
                 continue
             record.retrieval_count += 1
             record.access_count += 1
             record.last_accessed_at = now
-            exact = float(breakdown.get("exact", 0.0))
             if record.state == MemoryState.DORMANT.value and exact >= 0.85:
                 record.state = MemoryState.ACTIVE.value
                 events.append({"type": "memory_reactivated", "memory_id": record_id})
-        self._refresh_activation_projection(state)
+        if items:
+            self._refresh_activation_projection(state)
         return events
 
     def _touch_context_inclusions(
@@ -2241,15 +2291,21 @@ class MemoryEngine:
         state: EngineState,
         ranked: list[tuple[float, MemoryRecord, dict[str, float], RetrievalReceipt]],
     ) -> list[dict[str, Any]]:
+        return self._touch_context_inclusion_ids(
+            state=state,
+            record_ids=[self._base_record_id(record.record_id) for _, record, _, _ in ranked],
+        )
+
+    def _touch_context_inclusion_ids(self, *, state: EngineState, record_ids: list[str]) -> list[dict[str, Any]]:
         events: list[dict[str, Any]] = []
-        for _, materialized, _, _ in ranked:
-            record_id = self._base_record_id(materialized.record_id)
+        for record_id in record_ids:
             record = state.memories.get(record_id)
             if record is None:
                 continue
             record.included_in_context_count += 1
             events.append({"type": "memory_included_in_context", "memory_id": record_id})
-        self._refresh_activation_projection(state)
+        if record_ids:
+            self._refresh_activation_projection(state)
         return events
 
     def _touch_rehearsal(self, *, state: EngineState, record: MemoryRecord) -> None:
@@ -2646,19 +2702,31 @@ class MemoryEngine:
         )
 
     def _make_embedding(self, text: str) -> list[float]:
-        if self.embedding_model is not None:
-            try:
-                if hasattr(self.embedding_model, "get_embedding"):
-                    values = self.embedding_model.get_embedding(text)
-                elif hasattr(self.embedding_model, "embed"):
-                    values = self.embedding_model.embed(text)
-                else:
-                    values = []
-                if values:
-                    return [float(value) for value in values]
-            except Exception:
-                pass
-        return hashed_embedding(text, dimensions=128)
+        """Embed with the configured model, or the hashed space when none is set.
+
+        A configured model that fails yields no vector. Substituting a hashed
+        vector would silently mix two incompatible embedding spaces in one
+        store; records without a vector are simply not found by the semantic
+        lane until they are re-embedded.
+        """
+
+        if self.embedding_model is None:
+            return hashed_embedding(text, dimensions=128)
+        try:
+            if hasattr(self.embedding_model, "get_embedding"):
+                values = self.embedding_model.get_embedding(text)
+            elif hasattr(self.embedding_model, "embed"):
+                values = self.embedding_model.embed(text)
+            else:
+                values = []
+            vector = [float(value) for value in values or []]
+        except Exception:  # noqa: BLE001 - provider failures are recorded, not raised
+            vector = []
+        if not vector or not all(math.isfinite(value) for value in vector):
+            self.embedding_failures += 1
+            self.embedding_status = "degraded"
+            return []
+        return vector
 
     def _stronger_trust(self, left: str, right: str) -> str:
         return left if TRUST_SCORE.get(left, 0.0) >= TRUST_SCORE.get(right, 0.0) else right
@@ -2765,3 +2833,26 @@ class MemoryEngine:
 
     def _base_record_id(self, record_id: str) -> str:
         return record_id.split("@", 1)[0]
+
+
+def _accepts_request_digest(repository: Any) -> bool:
+    try:
+        parameters = inspect.signature(repository.transaction).parameters
+    except (TypeError, ValueError):
+        return False
+    return "request_digest" in parameters or any(
+        item.kind == inspect.Parameter.VAR_KEYWORD for item in parameters.values()
+    )
+
+
+def _redact_mapping(payload: Any, depth: int = 0) -> Any:
+    if depth > 6:
+        return payload
+    if isinstance(payload, str):
+        redaction = redact_secrets(payload)
+        return redaction.text if redaction.redacted else payload
+    if isinstance(payload, dict):
+        return {key: _redact_mapping(value, depth + 1) for key, value in payload.items()}
+    if isinstance(payload, list):
+        return [_redact_mapping(value, depth + 1) for value in payload]
+    return payload

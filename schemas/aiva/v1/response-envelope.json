@@ -1,0 +1,149 @@
+{
+  "$id": "https://memoripy.dev/schemas/aiva/v1/response-envelope.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "error": {
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "data": {
+          "properties": {
+            "api_version": {
+              "const": 1
+            },
+            "details": {
+              "type": "object"
+            },
+            "error_code": {
+              "enum": [
+                "cancelled",
+                "deadline_exceeded",
+                "erasure_incomplete",
+                "extraction_pending",
+                "idempotency_conflict",
+                "insufficient_context_budget",
+                "internal",
+                "invalid_evidence",
+                "invalid_request",
+                "not_found",
+                "overloaded",
+                "permission_denied",
+                "provider_unavailable",
+                "revoked_source",
+                "scope_conflict",
+                "stale_revision",
+                "storage_full",
+                "store_unavailable",
+                "unsupported"
+              ]
+            },
+            "outcome": {
+              "const": "error"
+            },
+            "owner": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "privacy_epoch": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "request_id": {
+              "type": "string"
+            },
+            "retryable": {
+              "type": "boolean"
+            },
+            "revision": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "api_version",
+            "request_id",
+            "outcome",
+            "error_code"
+          ],
+          "type": "object"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "data"
+      ],
+      "type": "object"
+    },
+    "id": {
+      "type": [
+        "string",
+        "integer",
+        "null"
+      ]
+    },
+    "jsonrpc": {
+      "const": "2.0"
+    },
+    "result": {
+      "properties": {
+        "api_version": {
+          "const": 1
+        },
+        "data": {
+          "type": "object"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "owner": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "privacy_epoch": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "revision": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "api_version",
+        "request_id",
+        "owner",
+        "revision",
+        "privacy_epoch",
+        "outcome",
+        "data"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "jsonrpc",
+    "id"
+  ],
+  "title": "response-envelope",
+  "type": "object"
+}

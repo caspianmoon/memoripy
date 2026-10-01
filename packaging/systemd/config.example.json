@@ -1,0 +1,24 @@
+{
+  "sqlite_policy": "strict",
+  "synchronous": "FULL",
+  "workers": 2,
+  "secrets_policy": "redact",
+  "backup_retention": 5,
+  "other_project_expansion": true,
+  "reflection": {"enabled": true, "on_outcome": true, "idle_after_seconds": null},
+  "external_retention": [
+    {
+      "system": "host_vm_snapshots",
+      "description": "Snapshots of the VM disk taken by the hosting provider",
+      "required_action": "Delete or expire the snapshots in the provider console after an erasure"
+    }
+  ],
+  "embedding": {"kind": "hashing", "dimensions": 256, "semantic_relevance_floor": 0.35},
+  "server": {
+    "max_connections": 64,
+    "max_inflight_per_connection": 16,
+    "max_inflight_total": 64,
+    "handler_threads": 8,
+    "default_deadline_ms": 30000
+  }
+}

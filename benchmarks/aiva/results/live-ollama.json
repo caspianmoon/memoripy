@@ -1,0 +1,353 @@
+{
+  "benchmark": "aiva-live-providers",
+  "embedding": {
+    "cosine_related_pairs": {
+      "max": 0.825,
+      "mean": 0.65,
+      "min": 0.531
+    },
+    "cosine_unrelated_pairs": {
+      "max": 0.374,
+      "mean": 0.327,
+      "min": 0.253
+    },
+    "dimensions": 768,
+    "floor_note": "chosen before the run, not tuned on these pairs",
+    "latency_ms": {
+      "cold_first_call": 1091.0,
+      "warm_single_query": {
+        "count": 24,
+        "max": 24.0,
+        "mean": 16.1,
+        "p50": 14.6,
+        "p95": 23.5
+      }
+    },
+    "misses": [
+      {
+        "expected": "The invoice from the printer is still unpaid.",
+        "outcome": "insufficient_evidence",
+        "query": "Which bill have we not settled yet?",
+        "top": []
+      },
+      {
+        "expected": "Our office moved to the fourth floor.",
+        "outcome": "insufficient_evidence",
+        "query": "Where is the workplace now?",
+        "top": []
+      }
+    ],
+    "paraphrase_recall_at_3": {
+      "ci95": [
+        0.552,
+        0.953
+      ],
+      "found_by_semantic_lane": 10,
+      "hit": 10,
+      "of": 12
+    },
+    "provider": {
+      "locality": "local",
+      "model": "nomic-embed-text",
+      "provider": "openai-compatible",
+      "version": null
+    },
+    "semantic_relevance_floor": 0.55,
+    "status": "ran",
+    "unrelated_questions_answered": {
+      "count": 0,
+      "of": 6
+    }
+  },
+  "endpoint": "http://127.0.0.1:11434/v1",
+  "endpoint_models": [
+    "nomic-embed-text:latest",
+    "qwen3:8b"
+  ],
+  "endpoint_status": "reachable",
+  "environment": {
+    "cpu_model": "Apple M3 Pro",
+    "filesystem": null,
+    "git": {
+      "commit": "42316ca5d49f7df3d91afbf93e65871b33c588ad",
+      "note": "uncommitted changes were present; results describe the working tree, not the commit alone",
+      "working_tree_dirty": true
+    },
+    "logical_cpus": 11,
+    "machine": "arm64",
+    "matches_reference_environment": false,
+    "memory_bytes": 19327352832,
+    "numpy": "2.5.3",
+    "platform": "macOS-26.7.1-arm64-arm-64bit-Mach-O",
+    "python": "3.13.2",
+    "python_implementation": "CPython",
+    "recorded_at": "2026-10-01T01:01:25.841833+00:00",
+    "reference_environment": "plan §14.2: 2 vCPU, 4 GiB RAM, local SSD, no GPU",
+    "sqlite": {
+      "compile_options": [
+        "ATOMIC_INTRINSICS=1",
+        "COMPILER=clang-21.0.0",
+        "DEFAULT_AUTOVACUUM",
+        "DEFAULT_CACHE_SIZE=-2000",
+        "DEFAULT_FILE_FORMAT=4",
+        "DEFAULT_JOURNAL_SIZE_LIMIT=-1",
+        "DEFAULT_MMAP_SIZE=0",
+        "DEFAULT_PAGE_SIZE=4096",
+        "DEFAULT_PCACHE_INITSZ=20",
+        "DEFAULT_RECURSIVE_TRIGGERS",
+        "DEFAULT_SECTOR_SIZE=4096",
+        "DEFAULT_SYNCHRONOUS=2",
+        "DEFAULT_WAL_AUTOCHECKPOINT=1000",
+        "DEFAULT_WAL_SYNCHRONOUS=2",
+        "DEFAULT_WORKER_THREADS=0",
+        "DIRECT_OVERFLOW_READ",
+        "ENABLE_API_ARMOR",
+        "ENABLE_COLUMN_METADATA",
+        "ENABLE_DBSTAT_VTAB",
+        "ENABLE_FTS3",
+        "ENABLE_FTS3_PARENTHESIS",
+        "ENABLE_FTS5",
+        "ENABLE_GEOPOLY",
+        "ENABLE_MATH_FUNCTIONS",
+        "ENABLE_MEMORY_MANAGEMENT",
+        "ENABLE_PERCENTILE",
+        "ENABLE_PREUPDATE_HOOK",
+        "ENABLE_RTREE",
+        "ENABLE_SESSION",
+        "ENABLE_STAT4",
+        "ENABLE_UNLOCK_NOTIFY",
+        "MALLOC_SOFT_LIMIT=1024",
+        "MAX_ATTACHED=10",
+        "MAX_COLUMN=2000",
+        "MAX_COMPOUND_SELECT=500",
+        "MAX_DEFAULT_PAGE_SIZE=8192",
+        "MAX_EXPR_DEPTH=1000",
+        "MAX_FUNCTION_ARG=1000",
+        "MAX_LENGTH=1000000000",
+        "MAX_LIKE_PATTERN_LENGTH=50000",
+        "MAX_MMAP_SIZE=0x7fff0000",
+        "MAX_PAGE_COUNT=0xfffffffe",
+        "MAX_PAGE_SIZE=65536",
+        "MAX_SQL_LENGTH=1000000000",
+        "MAX_TRIGGER_DEPTH=1000",
+        "MAX_VARIABLE_NUMBER=250000",
+        "MAX_VDBE_OP=250000000",
+        "MAX_WORKER_THREADS=8",
+        "MUTEX_PTHREADS",
+        "SYSTEM_MALLOC",
+        "TEMP_STORE=1",
+        "THREADSAFE=1",
+        "USE_URI"
+      ],
+      "version": "3.53.0"
+    }
+  },
+  "extraction": {
+    "deterministic_only": {
+      "by_language": {
+        "az": {
+          "admitted": 7,
+          "admitted_by_model": 0,
+          "admitted_correct": 7,
+          "cases": 10,
+          "duplicate_interpretations": 0,
+          "expected": 8,
+          "expected_found": 7,
+          "negative_cases": 2,
+          "negative_cases_with_admissions": 0,
+          "polarity_inversions": 0
+        },
+        "en": {
+          "admitted": 14,
+          "admitted_by_model": 0,
+          "admitted_correct": 14,
+          "cases": 17,
+          "duplicate_interpretations": 0,
+          "expected": 14,
+          "expected_found": 14,
+          "negative_cases": 3,
+          "negative_cases_with_admissions": 0,
+          "polarity_inversions": 0
+        },
+        "mixed": {
+          "admitted": 6,
+          "admitted_by_model": 0,
+          "admitted_correct": 6,
+          "cases": 7,
+          "duplicate_interpretations": 0,
+          "expected": 6,
+          "expected_found": 6,
+          "negative_cases": 1,
+          "negative_cases_with_admissions": 0,
+          "polarity_inversions": 0
+        },
+        "tr": {
+          "admitted": 8,
+          "admitted_by_model": 0,
+          "admitted_correct": 8,
+          "cases": 13,
+          "duplicate_interpretations": 0,
+          "expected": 11,
+          "expected_found": 8,
+          "negative_cases": 2,
+          "negative_cases_with_admissions": 0,
+          "polarity_inversions": 0
+        }
+      },
+      "overall": {
+        "admitted": 35,
+        "admitted_by_model": 0,
+        "duplicate_interpretations": 0,
+        "negative_cases_with_admissions": "0/8",
+        "polarity_inversions": 0,
+        "precision_ci95": [
+          0.901,
+          1.0
+        ],
+        "precision_of_admitted": 1.0,
+        "recall_ci95": [
+          0.764,
+          0.959
+        ],
+        "recall_of_expected": 0.897
+      },
+      "structured_output_issues": {},
+      "unsupported_admissions": []
+    },
+    "deterministic_plus_model": {
+      "by_language": {
+        "az": {
+          "admitted": 8,
+          "admitted_by_model": 1,
+          "admitted_correct": 8,
+          "cases": 10,
+          "duplicate_interpretations": 1,
+          "expected": 8,
+          "expected_found": 7,
+          "negative_cases": 2,
+          "negative_cases_with_admissions": 0,
+          "polarity_inversions": 0
+        },
+        "en": {
+          "admitted": 19,
+          "admitted_by_model": 6,
+          "admitted_correct": 18,
+          "admitted_unsupported": 1,
+          "cases": 17,
+          "duplicate_interpretations": 4,
+          "expected": 14,
+          "expected_found": 14,
+          "negative_cases": 3,
+          "negative_cases_with_admissions": 0,
+          "polarity_inversions": 0
+        },
+        "mixed": {
+          "admitted": 8,
+          "admitted_by_model": 2,
+          "admitted_correct": 7,
+          "admitted_unsupported": 1,
+          "cases": 7,
+          "duplicate_interpretations": 1,
+          "expected": 6,
+          "expected_found": 6,
+          "negative_cases": 1,
+          "negative_cases_with_admissions": 0,
+          "polarity_inversions": 0
+        },
+        "tr": {
+          "admitted": 12,
+          "admitted_by_model": 4,
+          "admitted_correct": 12,
+          "cases": 13,
+          "duplicate_interpretations": 2,
+          "expected": 11,
+          "expected_found": 10,
+          "negative_cases": 2,
+          "negative_cases_with_admissions": 0,
+          "polarity_inversions": 0
+        }
+      },
+      "overall": {
+        "admitted": 47,
+        "admitted_by_model": 13,
+        "duplicate_interpretations": 8,
+        "negative_cases_with_admissions": "0/8",
+        "polarity_inversions": 0,
+        "precision_ci95": [
+          0.858,
+          0.988
+        ],
+        "precision_of_admitted": 0.957,
+        "recall_ci95": [
+          0.831,
+          0.986
+        ],
+        "recall_of_expected": 0.949
+      },
+      "structured_output_issues": {
+        "invalid_enum": 3,
+        "unsupported_interpretation": 7
+      },
+      "unsupported_admissions": [
+        {
+          "by_model": true,
+          "kind": "consideration",
+          "language": "en",
+          "modality": "considered",
+          "stored": "We considered a letterpress cover.",
+          "text": "We considered a letterpress cover."
+        },
+        {
+          "by_model": true,
+          "kind": "state",
+          "language": "mixed",
+          "modality": "asserted",
+          "stored": "but I work in Ganja",
+          "text": "Mən Bakıda yaşayıram but I work in Ganja."
+        }
+      ]
+    },
+    "judge": "an admitted memory counts as correct when it mentions an expected value (and, for rules, has the expected modality); everything else admitted counts as unsupported; author-labeled set, not blind-reviewed",
+    "model_call_latency_ms": {
+      "count": 47,
+      "max": 8114.3,
+      "mean": 3298.8,
+      "p50": 3668.6,
+      "p95": 4971.3
+    },
+    "provider": {
+      "locality": "local",
+      "model": "qwen3:8b",
+      "provider": "openai-compatible",
+      "version": null
+    },
+    "request_options": {
+      "reasoning_effort": "none"
+    }
+  },
+  "portability": {
+    "claim": "No model-portability claim is made from one provider path (plan §14.1 requires at least two).",
+    "provider_paths_run": 1,
+    "second_provider_path": "not_run: no other endpoint or credentials were configured in this environment"
+  },
+  "server": {
+    "models": [
+      {
+        "digest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+        "name": "nomic-embed-text:latest",
+        "parameter_size": "137M",
+        "quantization": "F16",
+        "size": 274302450
+      },
+      {
+        "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+        "name": "qwen3:8b",
+        "parameter_size": "8.2B",
+        "quantization": "Q4_K_M",
+        "size": 5225388164
+      }
+    ],
+    "server_version": "0.34.4"
+  },
+  "status": "ran"
+}

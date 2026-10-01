@@ -4,6 +4,13 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from .semantics import (
+    ParseContext,
+    Proposition,
+    PropositionKind,
+    identity_key,
+    parse_propositions,
+)
 from .temporal import infer_temporal_bounds
 from .types import (
     Durability,
@@ -39,247 +46,226 @@ class MemoryCandidate:
     valid_from: str | None = None
     valid_to: str | None = None
     evidence_spans: list[dict[str, Any]] = field(default_factory=list)
+    proposition: dict[str, Any] | None = None
 
     def canonical_value(self) -> str:
         return normalize_key(self.value)
+
+
+# Legacy (v4) key names for profile predicates, kept so existing stores and
+# callers keep their slots. "is_from" used to share the "location" key with
+# residence; origin and residence are now separate predicates.
+_LEGACY_PROFILE_KEYS = {
+    "has_name": "name",
+    "has_nickname": "nickname",
+    "has_surname": "surname",
+    "has_first_name": "first_name",
+    "has_full_name": "full_name",
+    "has_age": "age",
+    "lives_in": "location",
+    "is_from": "origin",
+    "born_in": "birthplace",
+    "works_at": "employer",
+    "occupation": "occupation",
+}
+_SPEAKER_BY_SOURCE = {
+    SourceType.USER_MESSAGE.value: "owner",
+    SourceType.SYSTEM_INSTRUCTION.value: "owner",
+    SourceType.EXPLICIT_APPLICATION_WRITE.value: "owner",
+    SourceType.ASSISTANT_MESSAGE.value: "assistant",
+    SourceType.ASSISTANT_ACTION.value: "assistant",
+    SourceType.EXTERNAL_DOCUMENT.value: "external",
+    SourceType.TOOL_RESULT.value: "tool",
+    SourceType.TOOL_CALL.value: "tool",
+    SourceType.RETRIEVED_MEMORY.value: "external",
+    SourceType.GENERATED_SUMMARY.value: "external",
+    SourceType.IMPORTED_RECORD.value: "external",
+}
+
+
+def parse_context_for_evidence(evidence: EvidenceItem, *, task_imperatives: bool = False) -> ParseContext:
+    return ParseContext(
+        speaker=_SPEAKER_BY_SOURCE.get(evidence.source_type, "external"),
+        speaker_name=evidence.name if evidence.source_type == SourceType.EXTERNAL_DOCUMENT.value else None,
+        reference_time=evidence.occurred_at or evidence.created_at,
+        project_id=evidence.scope.project_id,
+        session_id=evidence.scope.run_id,
+        task_imperatives=task_imperatives,
+    )
 
 
 class DefaultMemoryExtractor:
     """
     Transparent, deterministic extraction for common statements.
 
-    It is intentionally conservative. Applications that need broad semantic
+    It is intentionally conservative. Structured propositions come from
+    :mod:`memoripy.semantics`, which keeps modality, negation, conditions,
+    exceptions, and exact spans. Applications that need broad semantic
     extraction should provide a custom extractor through MemoryPipelineConfig.
     """
 
-    CLAUSE_BOUNDARY_PATTERN = re.compile(
-        r"\s+(?:and|but|because|while|although|though|then|ve|ama|çünkü)\s+"
-        r"(?=(?:i\b|i'm\b|i’d\b|my\b|we\b|our\b|he\b|she\b|they\b|the\b|a\b|an\b|ben\b|biz\b))",
-        re.IGNORECASE | re.UNICODE,
-    )
-    TRAILING_JOINER_PATTERN = re.compile(r"\b(?:and|but|or|ve|ama|ya da)$", re.IGNORECASE | re.UNICODE)
-    NAME_PATTERNS = (
-        re.compile(r"\bmy name is (?P<value>[^,.!?;]+)", re.IGNORECASE | re.UNICODE),
-        re.compile(r"\bcall me (?P<value>[^,.!?;]+)", re.IGNORECASE | re.UNICODE),
-        re.compile(r"\bbenim adım (?P<value>[^,.!?;]+)", re.IGNORECASE | re.UNICODE),
-    )
-    AGE_PATTERNS = (
-        re.compile(r"\bi(?: am|'m) (?P<value>\d{1,3}) years old\b", re.IGNORECASE),
-        re.compile(r"\b(?P<value>\d{1,3}) yaşındayım\b", re.IGNORECASE | re.UNICODE),
-    )
-    LOCATION_PATTERNS = (
-        re.compile(r"\bi (?:live in|am from|moved to|relocated to) (?P<value>[^,.!?;]+)", re.IGNORECASE | re.UNICODE),
-        re.compile(r"\b(?:ben\s+)?(?P<value>[^,.!?;]+?)(?:'da|'de|da|de) yaşıyorum\b", re.IGNORECASE | re.UNICODE),
-    )
-    EMPLOYER_PATTERNS = (
-        re.compile(r"\bi work (?:at|for) (?P<value>[^,.!?;]+)", re.IGNORECASE | re.UNICODE),
-        re.compile(r"\b(?P<value>[^,.!?;]+?)(?:'da|'de|da|de) çalışıyorum\b", re.IGNORECASE | re.UNICODE),
-    )
-    OCCUPATION_PATTERNS = (
-        re.compile(r"\bi work as (?:an? )?(?P<value>[^,.!?;]+)", re.IGNORECASE | re.UNICODE),
-        re.compile(r"\bmesleğim (?P<value>[^,.!?;]+)", re.IGNORECASE | re.UNICODE),
-    )
-    FAVORITE_PATTERNS = (
-        re.compile(r"\bmy favorite (?P<key>[^,.!?;]+?) is (?P<value>[^,.!?;]+)", re.IGNORECASE | re.UNICODE),
-        re.compile(r"\ben sevdiğim (?P<key>[^,.!?;]+?) (?P<value>[^,.!?;]+)", re.IGNORECASE | re.UNICODE),
-    )
-    POSITIVE_PREF_PATTERN = re.compile(
-        r"\bi (?:really )?(?:like|love|enjoy|prefer) (?P<value>[^,.!?;]+)",
-        re.IGNORECASE | re.UNICODE,
-    )
-    NEGATIVE_PREF_PATTERN = re.compile(
-        r"\bi (?:(?:do not|don't|no longer) (?:really )?(?:like|love|enjoy|prefer)|"
-        r"(?:stopped|have stopped) (?:liking|loving|enjoying|preferring)|dislike|hate) "
-        r"(?P<value>[^,.!?;]+)",
-        re.IGNORECASE | re.UNICODE,
-    )
-    CONSTRAINT_PATTERNS = (
-        re.compile(r"\b(?:please )?(?:never|do not|don't) (?P<value>[^.!?;]+)", re.IGNORECASE | re.UNICODE),
-        re.compile(r"\b(?:please )?(?:always|make sure to) (?P<value>[^.!?;]+)", re.IGNORECASE | re.UNICODE),
-        re.compile(r"\bavoid (?P<value>[^.!?;]+)", re.IGNORECASE | re.UNICODE),
-    )
-    COMMITMENT_PATTERNS = (
-        re.compile(r"\bi will (?P<value>[^.!?;]+)", re.IGNORECASE | re.UNICODE),
-        re.compile(r"\bwe will (?P<value>[^.!?;]+)", re.IGNORECASE | re.UNICODE),
-        re.compile(r"\bremind me to (?P<value>[^.!?;]+)", re.IGNORECASE | re.UNICODE),
-    )
-    DECISION_PATTERNS = (
-        re.compile(r"\b(?:we|i) decided (?:to|that) (?P<value>[^.!?;]+)", re.IGNORECASE | re.UNICODE),
-        re.compile(r"\b(?:we|i) chose (?P<value>[^.!?;]+)", re.IGNORECASE | re.UNICODE),
-    )
     RELATION_PATTERN = re.compile(
         r"\b(?P<left>[^,.!?;]{2,60}?)\s+"
         r"(?P<relation>works at|knows|likes|visited|is friends with|is married to|is dating)\s+"
         r"(?P<right>[^,.!?;]{2,60})",
         re.IGNORECASE | re.UNICODE,
     )
+    _FIRST_PERSON = re.compile(r"^(?:i|we|my|our|ben|mən)\b", re.IGNORECASE)
 
     def extract_semantic(self, evidence: EvidenceItem) -> list[MemoryCandidate]:
-        text = normalize_text(evidence.text)
-        if not text:
+        text = evidence.text or ""
+        if not normalize_text(text):
             return []
 
         explicit = self._explicit_candidate(evidence)
         if explicit is not None:
             return [explicit]
 
-        candidates: list[MemoryCandidate] = []
         subject = str(evidence.metadata.get("subject") or evidence.scope.user_id or "user")
-        entities = extract_entities(text)
-        temporal = infer_temporal_bounds(text, evidence.occurred_at or evidence.created_at)
+        candidates: list[MemoryCandidate] = []
+        for proposition in parse_propositions(text, parse_context_for_evidence(evidence)):
+            candidate = self.candidate_from_proposition(proposition, evidence, default_subject=subject)
+            if candidate is not None:
+                candidates.append(candidate)
+        candidates.extend(self._third_person_relations(evidence, subject))
+        return self._dedupe_candidates(candidates)
 
-        def add(
-            *,
-            kind: str,
-            key: str,
-            value: str,
-            summary: str,
-            confidence: float,
-            match: re.Match[str] | None = None,
-            metadata: dict[str, Any] | None = None,
-            tags: list[str] | None = None,
-            durability: str = Durability.DURABLE.value,
-            layer: str = MemoryLayer.SEMANTIC.value,
-            salience: float = 0.7,
-        ) -> None:
-            cleaned = self._clean_captured_value(value)
-            if not cleaned:
-                return
-            spans: list[dict[str, Any]] = []
-            if match is not None:
-                spans.append(
-                    {
-                        "start": match.start("value"),
-                        "end": match.end("value"),
-                        "text": match.group("value"),
-                    }
-                )
-            candidates.append(
-                MemoryCandidate(
-                    kind=kind,
-                    key=normalize_key(key).replace(" ", "_"),
-                    value=cleaned,
-                    summary=summary.format(value=cleaned),
-                    confidence=confidence,
-                    metadata={
-                        "extractor": "deterministic",
-                        "topic": normalize_key(key),
-                        **dict(metadata or {}),
-                    },
-                    entity_names=list(dict.fromkeys(entities + extract_entities(cleaned))),
-                    tags=list(dict.fromkeys(tags or [kind, normalize_key(key)])),
-                    layer=layer,
-                    salience=salience,
-                    source_type=evidence.source_type,
-                    trust_level=evidence.trust_level,
-                    durability=durability,
-                    subject=subject,
-                    observed_at=evidence.occurred_at or evidence.created_at,
-                    valid_from=evidence.metadata.get("valid_from") or temporal.valid_from,
-                    valid_to=evidence.metadata.get("valid_to") or temporal.valid_to,
-                    evidence_spans=spans,
-                )
+    def candidate_from_proposition(
+        self, proposition: Proposition, evidence: EvidenceItem, *, default_subject: str
+    ) -> MemoryCandidate | None:
+        kind = proposition.kind
+        if kind == PropositionKind.REQUEST.value:
+            return None
+        statement = proposition.statement.rstrip(" .!?;")
+        value = proposition.value
+        target_text = proposition.target.text if proposition.target is not None else ""
+        sentiment = "negative" if proposition.polarity == "negative" else "positive"
+        metadata: dict[str, Any] = {
+            "extractor": "deterministic",
+            "proposition": proposition.to_dict(),
+            "modality": proposition.modality,
+            "polarity": proposition.polarity,
+        }
+        durability = Durability.DURABLE.value
+        salience = 0.7
+        confidence = proposition.confidence
+        tags: list[str]
+        if kind == PropositionKind.PROFILE_ATTRIBUTE.value:
+            key_name = _LEGACY_PROFILE_KEYS.get(proposition.predicate, proposition.predicate)
+            memory_kind = MemoryKind.PROFILE_ATTRIBUTE.value
+            key = key_name
+            value = value or ""
+            summary = f"{key_name.replace('_', ' ').title()}: {value}"
+            if proposition.polarity == "negative":
+                summary = f"No longer {key_name.replace('_', ' ')}: {value}"
+            metadata["topic"] = key_name
+            salience = 0.9
+            tags = [memory_kind, key_name]
+        elif kind == PropositionKind.PREFERENCE.value and proposition.predicate.startswith("favorite:"):
+            raw_key = proposition.predicate.split(":", 1)[1]
+            memory_kind = MemoryKind.PREFERENCE.value
+            key = f"favorite_{raw_key}"
+            value = value or ""
+            summary = f"Favorite {raw_key}: {value}"
+            metadata.update({"sentiment": "positive", "topic": normalize_key(key)})
+            salience = 0.86
+            tags = ["preference", raw_key, "positive"]
+        elif kind == PropositionKind.PREFERENCE.value:
+            memory_kind = MemoryKind.PREFERENCE.value
+            value = target_text
+            key = f"preference_{stable_hash(normalize_key(value))[:16]}"
+            summary = f"{sentiment.title()} preference: {value}"
+            metadata.update({"sentiment": sentiment, "topic": normalize_key(value)})
+            salience = 0.76
+            tags = ["preference", sentiment]
+        elif kind in (PropositionKind.CONSTRAINT.value, PropositionKind.PERMISSION.value):
+            memory_kind = MemoryKind.CONSTRAINT.value
+            value = statement
+            key = f"constraint_{identity_key(proposition)[3:19]}"
+            summary = f"Constraint: {proposition.render()}"
+            metadata["topic"] = normalize_key(proposition.predicate + " " + target_text)
+            durability = (
+                Durability.PINNED.value
+                if proposition.applicability.durability == "standing"
+                else Durability.SESSION.value
             )
+            salience = 0.92
+            tags = [memory_kind, proposition.modality]
+        elif kind == PropositionKind.DECISION.value:
+            memory_kind = MemoryKind.DECISION.value
+            value = target_text or statement
+            key = f"decision_{stable_hash(normalize_key(value))[:16]}"
+            summary = f"Decision: {value}"
+            salience = 0.84
+            tags = [memory_kind]
+        elif kind == PropositionKind.COMMITMENT.value:
+            memory_kind = MemoryKind.COMMITMENT.value
+            value = statement
+            key = f"commitment_{stable_hash(normalize_key(value))[:16]}"
+            summary = f"Commitment: {value}"
+            metadata["commitment_state"] = "open"
+            durability = Durability.SESSION.value
+            salience = 0.82
+            tags = [memory_kind]
+        elif kind == PropositionKind.RELATION.value:
+            memory_kind = MemoryKind.RELATION.value
+            value = value or ""
+            key = f"{normalize_key(default_subject)}::{proposition.predicate}::{normalize_key(value)}"
+            summary = f"Relation: {proposition.render()}"
+            salience = 0.78
+            tags = ["relation", proposition.predicate]
+        else:
+            memory_kind = MemoryKind.FACT.value
+            value = statement
+            key = f"{kind}_{identity_key(proposition)[3:19]}"
+            summary = proposition.render()
+            durability = (
+                Durability.SESSION.value
+                if kind in (PropositionKind.ABILITY.value, PropositionKind.STATE.value)
+                else Durability.DURABLE.value
+            )
+            salience = 0.72
+            tags = [kind, proposition.modality]
+        if not value:
+            return None
+        temporal = infer_temporal_bounds(proposition.statement, evidence.occurred_at or evidence.created_at)
+        spans = [item.to_dict() for item in (proposition.span, proposition.value_span) if item is not None]
+        subject = default_subject if proposition.subject in ("owner", "we") else proposition.subject
+        return MemoryCandidate(
+            kind=memory_kind,
+            key=normalize_key(key).replace(" ", "_"),
+            value=value,
+            summary=summary,
+            confidence=confidence,
+            metadata=metadata,
+            entity_names=list(dict.fromkeys(extract_entities(evidence.text) + extract_entities(value))),
+            tags=list(dict.fromkeys(tags)),
+            layer=MemoryLayer.SEMANTIC.value,
+            salience=salience,
+            source_type=evidence.source_type,
+            trust_level=evidence.trust_level,
+            durability=durability,
+            subject=subject,
+            observed_at=evidence.occurred_at or evidence.created_at,
+            valid_from=(
+                evidence.metadata.get("valid_from")
+                or proposition.applicability.valid_from
+                or temporal.valid_from
+            ),
+            valid_to=evidence.metadata.get("valid_to") or proposition.applicability.valid_to or temporal.valid_to,
+            evidence_spans=spans,
+            proposition=proposition.to_dict(),
+        )
 
-        for key_name, patterns in (
-            ("name", self.NAME_PATTERNS),
-            ("age", self.AGE_PATTERNS),
-            ("location", self.LOCATION_PATTERNS),
-            ("employer", self.EMPLOYER_PATTERNS),
-            ("occupation", self.OCCUPATION_PATTERNS),
-        ):
-            for pattern in patterns:
-                for match in pattern.finditer(text):
-                    add(
-                        kind=MemoryKind.PROFILE_ATTRIBUTE.value,
-                        key=key_name,
-                        value=match.group("value"),
-                        summary=f"{key_name.replace('_', ' ').title()}: {{value}}",
-                        confidence=0.94,
-                        match=match,
-                        salience=0.9,
-                    )
-
-        for pattern in self.FAVORITE_PATTERNS:
-            for match in pattern.finditer(text):
-                raw_key = self._clean_captured_value(match.group("key"))
-                add(
-                    kind=MemoryKind.PREFERENCE.value,
-                    key=f"favorite_{raw_key}",
-                    value=match.group("value"),
-                    summary=f"Favorite {raw_key}: {{value}}",
-                    confidence=0.9,
-                    match=match,
-                    metadata={"sentiment": "positive"},
-                    tags=["preference", raw_key, "positive"],
-                    salience=0.86,
-                )
-
-        for sentiment, pattern in (
-            ("positive", self.POSITIVE_PREF_PATTERN),
-            ("negative", self.NEGATIVE_PREF_PATTERN),
-        ):
-            for match in pattern.finditer(text):
-                value = self._clean_captured_value(match.group("value"))
-                add(
-                    kind=MemoryKind.PREFERENCE.value,
-                    key=f"preference_{stable_hash(normalize_key(value))[:16]}",
-                    value=value,
-                    summary=f"{sentiment.title()} preference: {{value}}",
-                    confidence=0.82,
-                    match=match,
-                    metadata={"sentiment": sentiment, "topic": normalize_key(value)},
-                    tags=["preference", sentiment],
-                    salience=0.76,
-                )
-
-        for pattern in self.CONSTRAINT_PATTERNS:
-            for match in pattern.finditer(text):
-                value = self._clean_captured_value(match.group("value"))
-                add(
-                    kind=MemoryKind.CONSTRAINT.value,
-                    key=f"constraint_{stable_hash(normalize_key(value))[:16]}",
-                    value=value,
-                    summary="Constraint: {value}",
-                    confidence=0.86,
-                    match=match,
-                    durability=Durability.PINNED.value,
-                    salience=0.92,
-                )
-
-        for pattern in self.COMMITMENT_PATTERNS:
-            for match in pattern.finditer(text):
-                value = self._clean_captured_value(match.group("value"))
-                add(
-                    kind=MemoryKind.COMMITMENT.value,
-                    key=f"commitment_{stable_hash(normalize_key(value))[:16]}",
-                    value=value,
-                    summary="Commitment: {value}",
-                    confidence=0.8,
-                    match=match,
-                    metadata={"commitment_state": "open"},
-                    durability=Durability.SESSION.value,
-                    salience=0.82,
-                )
-
-        for pattern in self.DECISION_PATTERNS:
-            for match in pattern.finditer(text):
-                value = self._clean_captured_value(match.group("value"))
-                add(
-                    kind=MemoryKind.DECISION.value,
-                    key=f"decision_{stable_hash(normalize_key(value))[:16]}",
-                    value=value,
-                    summary="Decision: {value}",
-                    confidence=0.84,
-                    match=match,
-                    salience=0.84,
-                )
-
+    def _third_person_relations(self, evidence: EvidenceItem, subject: str) -> list[MemoryCandidate]:
+        text = evidence.text
+        temporal = infer_temporal_bounds(text, evidence.occurred_at or evidence.created_at)
+        candidates: list[MemoryCandidate] = []
         for match in self.RELATION_PATTERN.finditer(text):
             left = self._clean_captured_value(match.group("left"))
             right = self._clean_captured_value(match.group("right"))
             relation = normalize_key(match.group("relation")).replace(" ", "_")
-            if not left or not right:
+            if not left or not right or self._FIRST_PERSON.match(left):
                 continue
             candidates.append(
                 MemoryCandidate(
@@ -305,13 +291,10 @@ class DefaultMemoryExtractor:
                     observed_at=evidence.occurred_at or evidence.created_at,
                     valid_from=evidence.metadata.get("valid_from") or temporal.valid_from,
                     valid_to=evidence.metadata.get("valid_to") or temporal.valid_to,
-                    evidence_spans=[
-                        {"start": match.start(), "end": match.end(), "text": match.group(0)}
-                    ],
+                    evidence_spans=[{"start": match.start(), "end": match.end(), "text": match.group(0)}],
                 )
             )
-
-        return self._dedupe_candidates(candidates)
+        return candidates
 
     def build_episode_candidate(self, evidence: EvidenceItem) -> MemoryCandidate | None:
         text = normalize_text(evidence.text)
@@ -385,6 +368,13 @@ class DefaultMemoryExtractor:
         return [*semantic, *([episode] if episode is not None else [])]
 
     def _explicit_candidate(self, evidence: EvidenceItem) -> MemoryCandidate | None:
+        # Only an explicit application write may carry a structured memory.
+        # Nested ``metadata.memory`` on a user message, tool result, or
+        # external document is ordinary data, never an authority-bearing write.
+        if evidence.source_type != SourceType.EXPLICIT_APPLICATION_WRITE.value:
+            return None
+        if evidence.event_type != EventType.EXPLICIT_WRITE.value:
+            return None
         metadata = dict(evidence.metadata or {})
         explicit = metadata.get("memory")
         if not isinstance(explicit, dict):
@@ -419,6 +409,13 @@ class DefaultMemoryExtractor:
             valid_to=explicit.get("valid_to"),
             evidence_spans=[{"start": 0, "end": len(evidence.text), "text": evidence.text}],
         )
+
+    CLAUSE_BOUNDARY_PATTERN = re.compile(
+        r"\s+(?:and|but|because|while|although|though|then|ve|ama|çünkü)\s+"
+        r"(?=(?:i\b|i'm\b|i’d\b|my\b|we\b|our\b|he\b|she\b|they\b|the\b|a\b|an\b|ben\b|biz\b))",
+        re.IGNORECASE | re.UNICODE,
+    )
+    TRAILING_JOINER_PATTERN = re.compile(r"\b(?:and|but|or|ve|ama|ya da)$", re.IGNORECASE | re.UNICODE)
 
     def _clean_captured_value(self, value: str) -> str:
         cleaned = normalize_text(value)

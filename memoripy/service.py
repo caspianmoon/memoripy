@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from .authority import sanitize_legacy_capture
 from .client import MemoryClient
 
 
@@ -41,11 +42,13 @@ class MemoryService:
                     "warning": "local-development server unless api_key and a production proxy are configured",
                 }
             if method == "POST" and route in ("/v1/memories", "/v4/memories"):
-                return HTTPStatus.OK, self.client.add(**payload)
+                return HTTPStatus.OK, self.client.add(**sanitize_legacy_capture(payload).payload)
             if method == "POST" and route in ("/v1/search", "/v4/recall"):
                 return HTTPStatus.OK, self.client.search(**payload)
             if method == "POST" and route in ("/v3/capture", "/v4/capture"):
-                return HTTPStatus.OK, self.client.capture(**payload)
+                # Request bodies cannot declare trust, explicit-write authority,
+                # or nested memory records; /v4/write is the explicit route.
+                return HTTPStatus.OK, self.client.capture(**sanitize_legacy_capture(payload).payload)
             if method == "POST" and route in ("/v3/context", "/v4/context"):
                 return HTTPStatus.OK, self._jsonable(self.client.context.build(**payload))
             if method == "POST" and route == "/v4/write":

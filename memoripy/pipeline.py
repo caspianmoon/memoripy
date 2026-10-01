@@ -150,6 +150,14 @@ class RetrievalConfig:
     minimum_relevance: float = 0.005
     semantic_candidate_limit: int = 128
     lane_limit: int = 100
+    # A result must be found by a query-relevance lane (lexical, exact,
+    # predicate, entity, or semantic above this floor). Authority and recency
+    # only reorder relevant results. The floor is embedding-space specific.
+    semantic_relevance_floor: float = 0.35
+    require_query_relevance: bool = True
+    # Scope expansion stops once relevant results cover this share of the
+    # query's content terms.
+    coverage_target: float = 1.0
 
     def describe(self) -> dict[str, Any]:
         return self.__dict__.copy()

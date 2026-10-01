@@ -1,0 +1,118 @@
+{
+  "$id": "https://memoripy.dev/schemas/aiva/v1/capability-claims.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "att": {
+      "maxLength": 200,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "aud": {
+      "const": "aiva-memoryd"
+    },
+    "caps": {
+      "items": {
+        "enum": [
+          "memory.admin",
+          "memory.attest",
+          "memory.capture",
+          "memory.changes",
+          "memory.correct",
+          "memory.debug",
+          "memory.erase",
+          "memory.erase.broad",
+          "memory.export",
+          "memory.feedback",
+          "memory.import",
+          "memory.inspect",
+          "memory.read",
+          "memory.reflect",
+          "memory.suppress",
+          "memory.working_set",
+          "memory.write.structured"
+        ]
+      },
+      "maxItems": 32,
+      "type": "array"
+    },
+    "exp": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "iat": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "jti": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+    },
+    "own": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+    },
+    "prj": {
+      "items": {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 256,
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "src": {
+      "items": {
+        "enum": [
+          "application_observation",
+          "assistant_message",
+          "external_content",
+          "generated_summary",
+          "imported",
+          "owner_configuration",
+          "owner_correction",
+          "owner_message",
+          "retrieved_memory",
+          "tool_output"
+        ]
+      },
+      "maxItems": 16,
+      "type": "array"
+    },
+    "sub": {
+      "maxLength": 200,
+      "minLength": 1,
+      "type": "string"
+    },
+    "uid": {
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "v": {
+      "const": 1
+    }
+  },
+  "required": [
+    "v",
+    "sub",
+    "own",
+    "caps",
+    "src",
+    "iat",
+    "exp",
+    "jti",
+    "aud"
+  ],
+  "title": "capability-claims",
+  "type": "object"
+}

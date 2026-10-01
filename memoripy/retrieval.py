@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import math
 from collections import Counter, defaultdict
-from dataclasses import replace
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
-from typing import Any, Callable
+from typing import Any
 
 from .pipeline import RetrievalConfig
 from .repository import EngineState
+from .semantics import query_predicates
 from .types import (
     Durability,
     MemoryKind,
@@ -27,7 +29,6 @@ from .utils import (
     tokenize,
     unique_tokens,
 )
-
 
 TRUST_SCORE = {
     TrustLevel.QUARANTINED.value: 0.0,
@@ -56,6 +57,182 @@ SCOPE_SCORE = {
     "global": 0.4,
 }
 
+# Lanes that show a record answers the question. Authority, recency,
+# activation, and "general" only modify the order of relevant records; they
+# never make an irrelevant record eligible.
+RELEVANCE_LANES = frozenset({"lexical", "semantic", "exact", "entity", "predicate", "temporal_match", "procedure"})
+MODIFIER_LANES = frozenset({"authority", "general", "activation", "temporal", "policy", "recency"})
+
+# Legacy key names used by the v4 engine for profile predicates.
+LEGACY_PREDICATE_KEYS = {
+    "lives_in": ("location",),
+    "is_from": ("origin", "location"),
+    "born_in": ("birthplace",),
+    "has_name": ("name",),
+    "has_age": ("age",),
+    "works_at": ("employer",),
+    "occupation": ("occupation",),
+}
+
+_STOPWORDS = frozenset(
+    """
+    a about above after again all also am an and any are as at be been before being below between both but by
+    can could did do does doing done down during each ever few for from further get gets got had has have having
+    he her here hers herself him himself his how i if in into is it its itself just let lets me mine more most my
+    myself no nor not now of off on once only or other our ours ourselves out over own please same she should so
+    some such than that the their theirs them themselves then there these they this those through to too under
+    until up us very was we were what whats when where which while who whom why will with would you your yours
+    yourself yourselves s t don isn aren wasn weren hasn haven didn doesn won wouldn shouldn couldn i'm i've i'd
+    i'll you're you've we're we've it's that's what's where's who's how's there's let's shall may might must
+    ne nerede nerde neredeyim ben benim bana beni sen senin bir bu şu o ve ile için mi mı mu mü da de ki nasıl
+    hangi kim kaç neden niye nə harada haradayam mən mənim mənə məni sən sənin və üçün necə hansı kimdir neçə niyə
+    """.split()
+)
+# Words that make a question about memory in general rather than about a
+# topic. Queries made only of stopwords and these words are overview queries.
+_META_WORDS = frozenset(
+    """
+    tell know knows remember recall something anything everything happened happen earlier recent recently last
+    time times previous previously history overview summary summarize summarise told said say says talked
+    discussed thing things stuff info information memory memories remind current currently
+    """.split()
+)
+
+
+@dataclass
+class QueryAnalysis:
+    text: str
+    tokens: list[str]
+    content_terms: list[str]
+    entities: set[str]
+    predicates: dict[str, list[str]]
+    overview: bool
+    facets: list[str] = field(default_factory=list)
+
+    def to_trace(self) -> dict[str, Any]:
+        return {
+            "content_terms": list(self.content_terms),
+            "entities": sorted(self.entities),
+            "predicates": sorted(self.predicates),
+            "overview": self.overview,
+            "facets": list(self.facets),
+        }
+
+
+def analyze_query(query: str) -> QueryAnalysis:
+    normalized = normalize_text(query)
+    tokens = unique_tokens(normalized)
+    content = [token for token in tokens if token not in _STOPWORDS and token not in _META_WORDS and len(token) > 1]
+    entities = {normalize_key(item) for item in extract_entities(normalized)}
+    entities = {item for item in entities if item not in _STOPWORDS and item not in _META_WORDS}
+    predicates = query_predicates(normalized)
+    facets = list(dict.fromkeys(content))
+    return QueryAnalysis(
+        text=normalized,
+        tokens=tokens,
+        content_terms=content,
+        entities=entities,
+        predicates=predicates,
+        overview=not content and not predicates,
+        facets=facets,
+    )
+
+
+_INFLECTIONS = ("ings", "ing", "edly", "ed", "ers", "er", "es", "s", "ly", "ments", "ment", "ions", "ion", "ness")
+
+
+def prefix_stem(term: str) -> str | None:
+    """Prefix for inflection-tolerant matching, or None to match exactly.
+
+    Words shorter than five characters match exactly ("tea" must not match
+    "team"). Long words drop their last three characters, which tolerates
+    English inflections and agglutinative Turkish/Azerbaijani endings. Other
+    words drop a known English inflection, or else use the whole word as the
+    prefix ("palette" reaches "palettes"); a fixed chop would turn "serial"
+    into "seri", which matches "serious"."""
+
+    if len(term) < 5:
+        return None
+    if len(term) >= 8:
+        return term[: len(term) - 3]
+    for suffix in _INFLECTIONS:
+        if term.endswith(suffix) and len(term) - len(suffix) >= 4:
+            return term[: -len(suffix)]
+    return term
+
+
+def lexical_overlap(analysis: QueryAnalysis, text_tokens: Iterable[str]) -> set[str]:
+    """Content terms of the query that appear in a document (prefix-tolerant)."""
+
+    tokens = set(text_tokens)
+    matched: set[str] = set()
+    for term in analysis.content_terms:
+        if term in tokens:
+            matched.add(term)
+            continue
+        stem = prefix_stem(term)
+        if stem and any(token.startswith(stem) for token in tokens if len(token) >= 4):
+            matched.add(term)
+    return matched
+
+
+def covered_facets(analysis: QueryAnalysis, matched_terms: set[str], matched_predicates: set[str]) -> set[str]:
+    covered = set(matched_terms)
+    for predicate in matched_predicates:
+        for trigger in analysis.predicates.get(predicate, []):
+            for token in tokenize(trigger):
+                if token in analysis.facets:
+                    covered.add(token)
+    return covered
+
+
+@dataclass
+class FusionResult:
+    fused: dict[str, float]
+    breakdowns: dict[str, dict[str, float]]
+    receipt_lanes: dict[str, dict[str, dict[str, Any]]]
+    rankings: dict[str, list[tuple[str, float]]]
+
+
+def fuse_lanes(
+    lane_raw: dict[str, dict[str, float]],
+    weights: dict[str, float],
+    *,
+    rrf_k: int,
+    lane_limit: int,
+) -> FusionResult:
+    """Reciprocal-rank fusion over independent, bounded lanes.
+
+    Each lane is truncated to ``lane_limit`` before fusion, so a lane's
+    contribution never depends on how many records another lane returned.
+    """
+
+    rankings: dict[str, list[tuple[str, float]]] = {}
+    for lane_name, scores in lane_raw.items():
+        ordered = sorted(scores.items(), key=lambda item: (item[1], item[0]), reverse=True)[:lane_limit]
+        rankings[lane_name] = ordered
+    fused: dict[str, float] = defaultdict(float)
+    breakdowns: dict[str, dict[str, float]] = defaultdict(dict)
+    receipt_lanes: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
+    for lane_name, ordered in rankings.items():
+        weight = weights.get(lane_name, 1.0)
+        for rank, (item_id, raw_score) in enumerate(ordered, start=1):
+            contribution = weight / (rrf_k + rank)
+            fused[item_id] += contribution
+            breakdowns[item_id][lane_name] = raw_score
+            breakdowns[item_id][f"{lane_name}_rrf"] = contribution
+            receipt_lanes[item_id][lane_name] = {
+                "rank": rank,
+                "raw_score": raw_score,
+                "weight": weight,
+                "rrf_contribution": contribution,
+            }
+    return FusionResult(dict(fused), dict(breakdowns), dict(receipt_lanes), rankings)
+
+
+def relevance_lanes(lanes: Iterable[str]) -> list[str]:
+    return [lane for lane in lanes if lane in RELEVANCE_LANES]
+
 
 def rank_records(
     *,
@@ -68,16 +245,23 @@ def rank_records(
     brain_enabled: bool,
 ) -> tuple[list[tuple[float, MemoryRecord, dict[str, float], RetrievalReceipt]], dict[str, Any]]:
     normalized_query = normalize_text(query)
-    records, scope_trace = _eligible_records(state=state, filters=filters, intent=intent)
-    if not records:
-        return [], {"scope": scope_trace, "lanes": {}, "candidate_count": 0}
-
-    query_tokens = unique_tokens(normalized_query)
-    query_entities = {normalize_key(item) for item in extract_entities(normalized_query)}
+    analysis = analyze_query(normalized_query)
     query_embedding = make_embedding(normalized_query) if normalized_query else []
+    tier_buckets = _tier_buckets(state=state, filters=filters, intent=intent)
+    records, scope_trace = _expand_scopes(
+        tier_buckets=tier_buckets,
+        filters=filters,
+        analysis=analysis,
+        query_embedding=query_embedding,
+        config=config,
+    )
+    if not records:
+        return [], {"scope": scope_trace, "lanes": {}, "candidate_count": 0, "query": analysis.to_trace()}
+
+    query_tokens = analysis.tokens
     lane_raw: dict[str, dict[str, float]] = {}
 
-    lexical = _bm25_scores(query_tokens=query_tokens, records=records)
+    lexical = _bm25_scores(query_tokens=analysis.content_terms or query_tokens, records=records)
     if lexical:
         lane_raw["lexical"] = lexical
 
@@ -101,8 +285,8 @@ def rank_records(
             score = 1.0
         elif query_key and query_key in search_text:
             score = 0.92
-        elif query_tokens:
-            overlap = len(set(query_tokens).intersection(tokenize(record.search_text))) / max(len(set(query_tokens)), 1)
+        elif analysis.content_terms:
+            overlap = len(lexical_overlap(analysis, tokenize(record.search_text))) / max(len(analysis.content_terms), 1)
             if overlap >= 0.7:
                 score = min(0.65 + (overlap * 0.3), 0.9)
         if score > 0:
@@ -110,13 +294,21 @@ def rank_records(
     if exact:
         lane_raw["exact"] = exact
 
+    predicate_lane: dict[str, float] = {}
+    if analysis.predicates:
+        for record in records:
+            if _record_predicates(record).intersection(analysis.predicates):
+                predicate_lane[record.record_id] = 1.0
+    if predicate_lane:
+        lane_raw["predicate"] = predicate_lane
+
     entities: dict[str, float] = {}
-    if query_entities:
+    if analysis.entities:
         for record in records:
             record_entities = {normalize_key(item) for item in record.entity_names}
-            overlap = len(query_entities.intersection(record_entities))
+            overlap = len(analysis.entities.intersection(record_entities))
             if overlap:
-                entities[record.record_id] = min(overlap / max(len(query_entities), 1), 1.0)
+                entities[record.record_id] = min(overlap / max(len(analysis.entities), 1), 1.0)
     if entities:
         lane_raw["entity"] = entities
 
@@ -162,6 +354,7 @@ def rank_records(
         "lexical": config.lexical_weight,
         "semantic": config.semantic_weight,
         "exact": config.exact_weight,
+        "predicate": config.exact_weight,
         "entity": config.entity_weight,
         "temporal": config.temporal_weight,
         "authority": config.authority_weight,
@@ -169,37 +362,24 @@ def rank_records(
         "policy": config.policy_weight,
         "activation": config.activation_weight,
     }
-
-    lane_rankings: dict[str, list[tuple[str, float]]] = {}
-    lane_positions: dict[str, dict[str, int]] = {}
-    for lane_name, scores in lane_raw.items():
-        ordered = sorted(scores.items(), key=lambda item: (item[1], item[0]), reverse=True)[: config.lane_limit]
-        lane_rankings[lane_name] = ordered
-        lane_positions[lane_name] = {record_id: index + 1 for index, (record_id, _) in enumerate(ordered)}
+    fusion = fuse_lanes(lane_raw, lane_weights, rrf_k=config.rrf_k, lane_limit=config.lane_limit)
 
     record_map = {record.record_id: record for record in records}
-    fused: dict[str, float] = defaultdict(float)
-    breakdowns: dict[str, dict[str, float]] = defaultdict(dict)
-    receipt_lanes: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
-    for lane_name, ordered in lane_rankings.items():
-        weight = lane_weights.get(lane_name, 1.0)
-        for rank, (record_id, raw_score) in enumerate(ordered, start=1):
-            contribution = weight / (config.rrf_k + rank)
-            fused[record_id] += contribution
-            breakdowns[record_id][lane_name] = raw_score
-            breakdowns[record_id][f"{lane_name}_rrf"] = contribution
-            receipt_lanes[record_id][lane_name] = {
-                "rank": rank,
-                "raw_score": raw_score,
-                "weight": weight,
-                "rrf_contribution": contribution,
-            }
-
     ranked: list[tuple[float, MemoryRecord, dict[str, float], RetrievalReceipt]] = []
-    for record_id, rrf_score in fused.items():
+    gated_out = 0
+    for record_id, rrf_score in fusion.fused.items():
         record = record_map[record_id]
-        scope_tier = str(record.metadata.get("_retrieval_scope_tier", "global"))
-        scope_bonus = SCOPE_SCORE.get(scope_tier, 0.3) * 0.02
+        lanes = fusion.receipt_lanes.get(record_id, {})
+        found_by = [
+            lane
+            for lane in relevance_lanes(lanes)
+            if lane != "semantic" or semantic.get(record_id, 0.0) >= config.semantic_relevance_floor
+        ]
+        if config.require_query_relevance and not analysis.overview and not found_by:
+            gated_out += 1
+            continue
+        scope_tier_name = str(record.metadata.get("_retrieval_scope_tier", "global"))
+        scope_bonus = SCOPE_SCORE.get(scope_tier_name, 0.3) * 0.02
         trust_bonus = TRUST_SCORE.get(record.trust_level, 0.2) * 0.003
         utility_bonus = _utility_score(record) * 0.002
         dormancy_penalty = 0.002 if record.state == MemoryState.DORMANT.value and exact.get(record_id, 0.0) < 0.85 else 0.0
@@ -207,7 +387,7 @@ def rank_records(
         final_score = rrf_score + scope_bonus + trust_bonus + utility_bonus - dormancy_penalty - contradiction_penalty
         if final_score < config.minimum_relevance:
             continue
-        breakdown = breakdowns[record_id]
+        breakdown = fusion.breakdowns[record_id]
         breakdown.update(
             {
                 "rrf": rrf_score,
@@ -219,19 +399,15 @@ def rank_records(
                 "final": final_score,
             }
         )
-        reasons = [
-            f"found_by:{lane}"
-            for lane in receipt_lanes[record_id]
-            if lane not in ("authority", "general", "activation")
-        ]
+        reasons = [f"found_by:{lane}" for lane in found_by]
         if not reasons:
             reasons.append("selected_by:general_memory_context")
         receipt = RetrievalReceipt(
             memory_id=_base_record_id(record.record_id),
             included=True,
-            retrieval_lanes=receipt_lanes[record_id],
+            retrieval_lanes=lanes,
             final_score=final_score,
-            scope_tier=scope_tier,
+            scope_tier=scope_tier_name,
             reason_codes=reasons,
             evidence_ids=list(record.citation_evidence_ids or record.evidence_ids),
             current_at_query_time=not bool(record.metadata.get("_historical_version")),
@@ -242,26 +418,44 @@ def rank_records(
     trace = {
         "scope": scope_trace,
         "candidate_count": len(records),
+        "query": analysis.to_trace(),
+        "gated_without_relevance": gated_out,
         "lanes": {
             lane: [
                 {"memory_id": _base_record_id(record_id), "rank": index + 1, "score": score}
                 for index, (record_id, score) in enumerate(items[:20])
             ]
-            for lane, items in lane_rankings.items()
+            for lane, items in fusion.rankings.items()
         },
         "rrf_k": config.rrf_k,
     }
     return ranked, trace
 
 
-def _eligible_records(
+def _record_predicates(record: MemoryRecord) -> set[str]:
+    predicates: set[str] = set()
+    proposition = record.metadata.get("proposition")
+    if isinstance(proposition, dict) and proposition.get("predicate"):
+        predicates.add(str(proposition["predicate"]))
+    key = normalize_key(record.key)
+    for predicate, legacy_keys in LEGACY_PREDICATE_KEYS.items():
+        if key in legacy_keys:
+            predicates.add(predicate)
+    if key.startswith("favorite_"):
+        predicates.add("favorite:" + key.removeprefix("favorite_").replace("_", " "))
+        predicates.add("prefer")
+    if record.kind == MemoryKind.PREFERENCE.value:
+        predicates.add("prefer")
+    return predicates
+
+
+def _tier_buckets(
     *,
     state: EngineState,
     filters: SearchFilters,
     intent: str,
-) -> tuple[list[MemoryRecord], dict[str, Any]]:
+) -> dict[str, list[MemoryRecord]]:
     target = filters.scope
-    records: list[MemoryRecord] = []
     tier_buckets: dict[str, list[MemoryRecord]] = defaultdict(list)
     for record in state.memories.values():
         materialized_records = _materialize_records(state=state, record=record, filters=filters, intent=intent)
@@ -285,30 +479,125 @@ def _eligible_records(
                 continue
             materialized.metadata = {**materialized.metadata, "_retrieval_scope_tier": tier}
             tier_buckets[tier].append(materialized)
+    return tier_buckets
 
+
+def _record_relevance(
+    record: MemoryRecord,
+    analysis: QueryAnalysis,
+    query_embedding: list[float],
+    config: RetrievalConfig,
+) -> tuple[bool, set[str]]:
+    tokens = tokenize(record.search_text)
+    matched_terms = lexical_overlap(analysis, tokens)
+    matched_predicates = _record_predicates(record).intersection(analysis.predicates)
+    entity_hit = bool(analysis.entities.intersection(normalize_key(item) for item in record.entity_names))
+    semantic_hit = bool(query_embedding) and cosine_similarity(query_embedding, record.embedding) >= config.semantic_relevance_floor
+    relevant = bool(matched_terms or matched_predicates or entity_hit or semantic_hit)
+    facets = covered_facets(analysis, matched_terms, set(matched_predicates))
+    if semantic_hit and not facets:
+        facets = set(analysis.facets)
+    return relevant, facets
+
+
+def _expand_scopes(
+    *,
+    tier_buckets: dict[str, list[MemoryRecord]],
+    filters: SearchFilters,
+    analysis: QueryAnalysis,
+    query_embedding: list[float],
+    config: RetrievalConfig,
+) -> tuple[list[MemoryRecord], dict[str, Any]]:
+    """Include scope tiers from narrowest to broadest until coverage is met.
+
+    Expansion is driven by *useful* coverage: the number of records that
+    actually match the question and the share of query facets they cover.
+    A narrow scope full of irrelevant records no longer hides a relevant
+    record in a broader, authorized scope.
+    """
+
+    target = filters.scope
+    tier_counts = {tier: len(values) for tier, values in tier_buckets.items()}
     if not filters.adaptive_scope or target is None or target.is_empty():
+        records: list[MemoryRecord] = []
         for tier in SCOPE_ORDER:
             records.extend(tier_buckets.get(tier, []))
         return records, {
             "adaptive": False,
             "included_tiers": [tier for tier in SCOPE_ORDER if tier_buckets.get(tier)],
-            "tier_counts": {tier: len(values) for tier, values in tier_buckets.items()},
+            "tier_counts": tier_counts,
         }
 
-    included_tiers: list[str] = []
+    records = []
+    included: list[str] = []
+    decisions: list[dict[str, Any]] = []
+    relevant_count = 0
+    covered: set[str] = set()
+    minimum = max(filters.minimum_scope_results, 1)
+    facets = set(analysis.facets)
+    satisfied = False
     for tier in SCOPE_ORDER:
         bucket = tier_buckets.get(tier, [])
         if not bucket:
             continue
+        if satisfied:
+            decisions.append({"tier": tier, "searched": False, "reason": "coverage_already_sufficient", "record_count": len(bucket)})
+            continue
         records.extend(bucket)
-        included_tiers.append(tier)
-        if len(records) >= max(filters.minimum_scope_results, 1):
-            break
+        included.append(tier)
+        tier_relevant = 0
+        for record in bucket:
+            relevant, record_facets = _record_relevance(record, analysis, query_embedding, config)
+            if relevant:
+                tier_relevant += 1
+                covered.update(record_facets)
+        relevant_count += tier_relevant
+        coverage = (len(covered & facets) / len(facets)) if facets else 1.0
+        if analysis.overview:
+            satisfied = len(records) >= minimum
+            reason = "overview_query_record_count"
+        else:
+            satisfied = relevant_count >= minimum or (relevant_count >= 1 and coverage >= config.coverage_target)
+            reason = "coverage_met" if satisfied else "insufficient_relevant_coverage"
+        decisions.append(
+            {
+                "tier": tier,
+                "searched": True,
+                "record_count": len(bucket),
+                "relevant_count": tier_relevant,
+                "facet_coverage": round(coverage, 3),
+                "reason": reason,
+            }
+        )
     return records, {
         "adaptive": True,
-        "included_tiers": included_tiers,
-        "tier_counts": {tier: len(values) for tier, values in tier_buckets.items()},
+        "included_tiers": included,
+        "tier_counts": tier_counts,
+        "relevant_count": relevant_count,
+        "decisions": decisions,
     }
+
+
+def _eligible_records(
+    *,
+    state: EngineState,
+    filters: SearchFilters,
+    intent: str,
+    query: str = "",
+    make_embedding: Callable[[str], list[float]] | None = None,
+    config: RetrievalConfig | None = None,
+) -> tuple[list[MemoryRecord], dict[str, Any]]:
+    """Compatibility wrapper around tiering plus coverage-based expansion."""
+
+    analysis = analyze_query(query)
+    embedding = make_embedding(analysis.text) if make_embedding and analysis.text else []
+    return _expand_scopes(
+        tier_buckets=_tier_buckets(state=state, filters=filters, intent=intent),
+        filters=filters,
+        analysis=analysis,
+        query_embedding=embedding,
+        config=config or RetrievalConfig(),
+    )
 
 
 def _materialize_records(
@@ -462,19 +751,18 @@ def _broadest_scope(scope: MemoryScope) -> str:
     return "global"
 
 
-def _bm25_scores(*, query_tokens: list[str], records: list[MemoryRecord]) -> dict[str, float]:
-    if not query_tokens or not records:
-        return {}
-    documents = [tokenize(record.search_text) for record in records]
+def bm25_scores(documents: list[list[str]], query_tokens: list[str], *, k1: float = 1.5, b: float = 0.75) -> list[float]:
+    """Normalized BM25 over tokenized documents (shared helper)."""
+
+    if not query_tokens or not documents:
+        return [0.0] * len(documents)
     document_frequency: Counter[str] = Counter()
     for tokens in documents:
         document_frequency.update(set(tokens))
     average_length = sum(len(tokens) for tokens in documents) / max(len(documents), 1)
-    k1 = 1.5
-    b = 0.75
-    scores: dict[str, float] = {}
-    total_documents = len(records)
-    for record, tokens in zip(records, documents):
+    total_documents = len(documents)
+    scores: list[float] = []
+    for tokens in documents:
         counts = Counter(tokens)
         score = 0.0
         for token in query_tokens:
@@ -485,12 +773,19 @@ def _bm25_scores(*, query_tokens: list[str], records: list[MemoryRecord]) -> dic
             idf = math.log(1 + ((total_documents - df + 0.5) / (df + 0.5)))
             denominator = frequency + k1 * (1 - b + b * (len(tokens) / max(average_length, 1.0)))
             score += idf * ((frequency * (k1 + 1)) / denominator)
-        if score > 0:
-            scores[record.record_id] = score
-    if scores:
-        maximum = max(scores.values()) or 1.0
-        scores = {record_id: score / maximum for record_id, score in scores.items()}
+        scores.append(score)
+    maximum = max(scores) if scores else 0.0
+    if maximum > 0:
+        scores = [score / maximum for score in scores]
     return scores
+
+
+def _bm25_scores(*, query_tokens: list[str], records: list[MemoryRecord]) -> dict[str, float]:
+    if not query_tokens or not records:
+        return {}
+    documents = [tokenize(record.search_text) for record in records]
+    scores = bm25_scores(documents, query_tokens)
+    return {record.record_id: score for record, score in zip(records, scores, strict=True) if score > 0}
 
 
 def _temporal_score(*, record: MemoryRecord, as_of: str | None, intent: str) -> float:

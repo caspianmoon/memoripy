@@ -4,6 +4,7 @@ from collections import defaultdict
 from typing import Any
 
 from .admission import DefaultAdmissionPolicy
+from .sensitive import contains_secret
 from .repository import EngineState
 from .types import (
     AuditFinding,
@@ -143,9 +144,9 @@ def audit_state(state: EngineState) -> AuditReport:
     sensitive_evidence: list[str] = []
     instruction_evidence: list[str] = []
     for evidence in state.evidence.values():
-        if any(pattern.search(evidence.text) for pattern in DefaultAdmissionPolicy.SENSITIVE_PATTERNS):
+        if contains_secret(evidence.text):
             sensitive_evidence.append(evidence.evidence_id)
-        if evidence.source_type == SourceType.EXTERNAL_DOCUMENT.value and any(
+        if evidence.source_type in (SourceType.EXTERNAL_DOCUMENT.value, SourceType.TOOL_RESULT.value) and any(
             pattern.search(evidence.text) for pattern in DefaultAdmissionPolicy.INSTRUCTION_INJECTION_PATTERNS
         ):
             instruction_evidence.append(evidence.evidence_id)

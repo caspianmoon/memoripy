@@ -1,0 +1,15 @@
+# Socket activation for aiva-memoryd. The daemon uses the inherited socket
+# (LISTEN_FDS) and ignores --socket when activated.
+[Unit]
+Description=AIVA memory service socket
+
+[Socket]
+ListenStream=%t/aiva-memory/memory.sock
+SocketUser=aiva-memory
+SocketGroup=aiva-memory-clients
+SocketMode=0660
+DirectoryMode=0750
+Accept=no
+
+[Install]
+WantedBy=sockets.target
