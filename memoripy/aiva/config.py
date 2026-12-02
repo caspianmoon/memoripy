@@ -72,6 +72,18 @@ class AivaConfig:
     coverage_target: float = 1.0
     min_relevant_results: int = 1
     other_project_expansion: bool = True
+    # Coding-agent profile: a memory captured inside a project, with no
+    # explicit "for this project" / "from now on" phrase, belongs to that
+    # project unless its kind is about the owner as a person.
+    origin_project_scope: bool = False
+    personal_kinds: frozenset[str] = frozenset({"preference", "profile_attribute", "identity"})
+    # When a model extracts memories, also keep the deterministic parser's
+    # output for the same evidence. Chat transcripts full of task requests
+    # read better with the model alone.
+    parser_with_model: bool = True
+    # Kinds whose model-named key is one attribute with one current value
+    # ("database", "deploy_process"): a newer value supersedes the older one.
+    assisted_single_valued_kinds: frozenset[str] = frozenset()
     reflection: ReflectionConfig = field(default_factory=ReflectionConfig)
     erasure_preview_ttl_seconds: int = 900
     # Copies outside the memory boundary that erasure cannot reach, declared
@@ -99,6 +111,7 @@ class AivaConfig:
             "semantic_relevance_floor": self.semantic_relevance_floor,
             "coverage_target": self.coverage_target,
             "other_project_expansion": self.other_project_expansion,
+            "origin_project_scope": self.origin_project_scope,
             "reflection": {
                 "enabled": self.reflection.enabled,
                 "on_outcome": self.reflection.on_outcome,

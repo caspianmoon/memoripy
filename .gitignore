@@ -50,3 +50,10 @@ state.lock
 events.jsonl
 assets/
 .hypothesis/
+
+# Agent memory UI
+ui/node_modules/
+ui/dist/
+ui/screenshots/
+.demo-home/
+ui/dist-embed/

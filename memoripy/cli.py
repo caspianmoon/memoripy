@@ -104,11 +104,18 @@ def build_parser() -> argparse.ArgumentParser:
     compare.add_argument("--adapters", default="memoripy,mem0,hindsight,langmem,graphiti")
     compare.add_argument("--json", action="store_true")
 
+    from .agents.cli import add_agent_commands
+
+    add_agent_commands(subparsers)
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    from .agents.cli import AGENT_COMMANDS, run_agent_command
+
+    if args.command in AGENT_COMMANDS:
+        return run_agent_command(args)
     if args.command == "audit":
         return _audit(args)
     if args.command == "inspect":

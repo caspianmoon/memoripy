@@ -409,13 +409,23 @@ _PROFILE_TEMPLATE = {
 }
 
 
+ASSISTANT_LABEL = "AIVA"
+
+
+def set_assistant_label(label: str) -> None:
+    """Name used for the assistant in rendered summaries (default ``AIVA``)."""
+
+    global ASSISTANT_LABEL
+    ASSISTANT_LABEL = label.strip() or "AIVA"
+
+
 def _subject_label(subject: str) -> str:
     if subject == "owner":
         return "Owner"
     if subject == "assistant":
-        return "AIVA"
+        return ASSISTANT_LABEL
     if subject == "we":
-        return "Owner and AIVA"
+        return f"Owner and {ASSISTANT_LABEL}"
     if subject.startswith("speaker:"):
         return subject.split(":", 1)[1] or "External speaker"
     return subject

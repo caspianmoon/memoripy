@@ -16,6 +16,21 @@ Most memory systems optimize for remembering more. Memoripy v4 optimizes for rem
 
 > v4 is currently developed on the `v4` branch. The PyPI stable release may still point to the older API until v4 is published.
 
+## New: one memory for Claude Code and Codex
+
+Memoripy reads your past Claude Code and Codex sessions, keeps the rules, decisions, facts and preferences that
+should still hold, replaces facts that changed (history kept), and hands the agent a short brief at the start of
+every session. It runs on your existing Claude Code or Codex (ChatGPT) sign-in: no API key.
+
+```bash
+pip install "memoripy[mcp]"
+memoripy setup claude && memoripy setup codex
+memoripy ingest --since 30
+memoripy ui
+```
+
+Details: [docs/agents.md](docs/agents.md).
+
 ## Install v4 from source
 
 ```bash

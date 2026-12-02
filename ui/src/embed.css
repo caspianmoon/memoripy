@@ -1,0 +1,73 @@
+/* Embed shell (host app). Written unscoped like styles.css; the build prefixes every selector with .mp-embed,
+   and `body` below becomes the .mp-embed root itself. */
+
+body {
+  /* styles.css gives the root a full-page height and margin; inside a host it sizes to its content */
+  height: auto;
+  min-height: 640px;
+  display: block;
+  position: relative;
+  isolation: isolate;
+  text-align: start;
+  border-radius: 14px;
+  overflow: clip;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.embed-shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 640px;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 10px 20px 0;
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--line);
+}
+.topbar__brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+.topbar__name {
+  color: var(--ink-strong);
+  font-size: 14px;
+  font-weight: 650;
+}
+.topbar__sub {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.topbar__tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.topbar__end {
+  margin-inline-start: auto;
+  padding-bottom: 8px;
+}
+
+.embed-shell .main {
+  flex: 1;
+}
+.embed-shell .page {
+  max-width: none;
+  padding: 24px 24px 40px;
+}
+.embed-shell .hero__title {
+  font-size: 30px;
+}
+.embed-shell .map-screen {
+  height: var(--mp-map-height, min(780px, calc(100vh - 120px)));
+  min-height: 560px;
+}
+.embed-shell .screen-loading {
+  min-height: 480px;
+}

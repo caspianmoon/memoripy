@@ -1,0 +1,156 @@
+<!doctype html>
+<!--
+  Dev-only harness: mounts the built embed (dist-embed/memoripy-aeo.js) into a host-like host page.
+  `npm run build:embed && npm run dev`, then open /embed-harness.html?theme=light|dark&role=owner|editor|viewer
+  The host page copies the host's global element rules and reuses class names the embed also uses
+  (.page, .card, .hero, .stats, .panel, .legend, .chip, .nav__item, .toast …) so a leak in either
+  direction is visible, and window.__leaks lists any host element whose computed style changed on mount.
+  request() is backed by src/mock-aeo.ts; the host passes its own fetch instead.
+-->
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Host · AEO campaigns (harness)</title>
+    <style>
+      /* A host page's global element rules */
+      *, *::before, *::after { box-sizing: border-box; }
+      body { min-width: 320px; margin: 0; }
+      h1, h2, h3, p { overflow-wrap: break-word; }
+      button, input, select, textarea { font: inherit; }
+      button { cursor: pointer; }
+      button:disabled { cursor: not-allowed; opacity: .52; }
+      a { color: inherit; }
+      svg { flex-shrink: 0; }
+      p, h1, h2, h3 { margin: 0; }
+      code { font-family: 'SFMono-Regular', Consolas, monospace; font-size: .91em; }
+
+      /* A host theme of its own: warm paper, serif headings */
+      :root { --host-bg: #f4f1ea; --host-ink: #2b2620; --host-muted: #7a7064; --host-card: #fffdf8; --host-line: #e2dacb; --host-accent: #b4532a; }
+      :root[data-theme="dark"] { --host-bg: #15130f; --host-ink: #efe7da; --host-muted: #a59a8a; --host-card: #1e1b16; --host-line: #34302a; --host-accent: #e0794a; }
+      body { background: var(--host-bg); color: var(--host-ink); font: 15px/1.5 Georgia, "Times New Roman", serif; }
+      .host-top { display: flex; align-items: center; gap: 24px; height: 56px; padding: 0 24px; border-bottom: 1px solid var(--host-line); background: var(--host-card); }
+      .host-logo { font-weight: 700; letter-spacing: .04em; }
+      .host-top a { text-decoration: none; color: var(--host-muted); font-size: 14px; }
+      .host-top a[aria-current] { color: var(--host-ink); }
+      .host-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); }
+      .host-side { padding: 20px 16px; border-right: 1px solid var(--host-line); min-height: calc(100vh - 56px); }
+      .host-side .nav__item { display: block; padding: 6px 10px; border-radius: 6px; color: var(--host-muted); text-decoration: none; font-size: 14px; }
+      .host-side .nav__item[aria-current] { background: var(--host-line); color: var(--host-ink); }
+      /* the host's own .page / .card / .hero / .chip – the embed uses the same names */
+      .page { padding: 20px 28px 48px; }
+      .hero { margin-bottom: 14px; }
+      .hero h1 { font-size: 22px; font-weight: 600; }
+      .hero p { color: var(--host-muted); font-size: 14px; }
+      .card { padding: 10px 14px; border: 1px dashed var(--host-line); border-radius: 4px; color: var(--host-muted); font-size: 13px; }
+      .chip { color: var(--host-accent); }
+      .host-foot { margin-top: 16px; display: flex; gap: 12px; align-items: center; }
+      #mount { margin-top: 12px; }
+    </style>
+  </head>
+  <body>
+    <header class="host-top">
+      <span class="host-logo">Host</span>
+      <a href="#">Dashboard</a>
+      <a href="#">Prompts</a>
+      <a href="#" aria-current="page">AEO campaigns</a>
+      <span class="chip">Testing</span>
+    </header>
+    <div class="host-layout">
+      <nav class="host-side" aria-label="Host">
+        <a class="nav__item" href="#">Visibility</a>
+        <a class="nav__item" href="#">Sources</a>
+        <a class="nav__item" href="#" aria-current="page">AEO memory</a>
+        <a class="nav__item" href="#">Settings</a>
+      </nav>
+      <div class="page">
+        <div class="hero">
+          <h1>AEO campaigns</h1>
+          <p>What AI engines say about acme.example, checked against your campaigns.</p>
+        </div>
+        <div id="mount"></div>
+        <div class="host-foot">
+          <div class="card stats">Host card: this text must keep the host's own look.</div>
+          <button type="button" id="host-button">Host button</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module">
+      // always the latest build (the dev server would otherwise keep serving a cached copy)
+      const { mount } = await import(`/dist-embed/memoripy-aeo.js?build=${Date.now()}`);
+      const { aeoMockRequest } = await import("/src/mock-aeo.ts");
+
+      const params = new URLSearchParams(location.search);
+      const theme = params.get("theme") === "dark" ? "dark" : "light";
+      const role = params.get("role") ?? "owner";
+      document.documentElement.dataset.theme = theme; // the host marks its theme on <html>
+
+      // Snapshot host styles before the embed arrives, compare after
+      const watched = [".host-top", ".host-logo", ".host-side .nav__item", ".page", ".hero h1", ".hero p", ".card", ".chip", "#host-button", "body"];
+      const props = ["color", "background-color", "font-family", "font-size", "padding-top", "margin-top", "border-top-style", "border-radius", "display"];
+      const snap = () =>
+        Object.fromEntries(
+          watched.map((sel) => {
+            const el = document.querySelector(sel);
+            const cs = el ? getComputedStyle(el) : null;
+            return [sel, cs ? Object.fromEntries(props.map((p) => [p, cs.getPropertyValue(p)])) : null];
+          }),
+        );
+      const before = snap();
+      const hashBefore = location.hash;
+      const titleBefore = document.title;
+
+      const calls = [];
+      const request = async (path, init = {}) => {
+        calls.push(`${init.method ?? "GET"} ${path}`);
+        return aeoMockRequest(path, init);
+      };
+
+      window.__unmount = mount(document.getElementById("mount"), {
+        mode: "aeo",
+        theme,
+        brand: { name: "Acme", domain: "acme.example" },
+        canEdit: role !== "viewer",
+        isOwner: role === "owner",
+        request,
+        start: params.get("start") ?? undefined,
+      });
+
+      window.__calls = calls;
+      // split a selector list at top-level commas only (not inside :where(…))
+      const splitSelectors = (text) => {
+        const out = [];
+        let depth = 0;
+        let cur = "";
+        for (const ch of text) {
+          if (ch === "(") depth++;
+          if (ch === ")") depth--;
+          if (ch === "," && depth === 0) {
+            out.push(cur.trim());
+            cur = "";
+          } else cur += ch;
+        }
+        if (cur.trim()) out.push(cur.trim());
+        return out;
+      };
+      window.__check = () => {
+        const after = snap();
+        const leaks = [];
+        for (const sel of watched) for (const p of props) if (before[sel]?.[p] !== after[sel]?.[p]) leaks.push(`${sel} ${p}: ${before[sel]?.[p]} → ${after[sel]?.[p]}`);
+        const unscoped = [];
+        for (const sheet of document.styleSheets) {
+          if (!sheet.ownerNode?.hasAttribute?.("data-memoripy-aeo")) continue;
+          const walk = (rules) => {
+            for (const r of rules) {
+              if (r.selectorText) for (const s of splitSelectors(r.selectorText)) if (!s.startsWith(".mp-embed")) unscoped.push(s);
+              if (r.cssRules && !(r instanceof CSSKeyframesRule)) walk(r.cssRules);
+            }
+          };
+          walk(sheet.cssRules);
+        }
+        return { leaks, unscoped, hashChanged: location.hash !== hashBefore, titleChanged: document.title !== titleBefore, calls: calls.length };
+      };
+    </script>
+  </body>
+</html>

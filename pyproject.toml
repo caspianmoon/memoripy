@@ -93,6 +93,9 @@ Issues = "https://github.com/caspianmoon/memoripy/issues"
 [tool.setuptools.packages.find]
 include = ["memoripy*"]
 
+[tool.setuptools.package-data]
+memoripy = ["agents/ui_static/*", "agents/ui_static/**/*"]
+
 [tool.ruff]
 target-version = "py310"
 line-length = 120

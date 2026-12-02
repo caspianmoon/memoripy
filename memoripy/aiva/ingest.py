@@ -570,7 +570,12 @@ class Ingestor:
                 task_imperatives=speaker_class == "owner",
             )
             content = row["content"] or ""
-            propositions = parse_propositions(content, context)
+            model_only = (
+                not memory.config.parser_with_model
+                and memory.providers.extraction is not None
+                and source_class in memory.config.assisted_source_classes
+            )
+            propositions = [] if model_only else parse_propositions(content, context)
             evidence_item = self._legacy_evidence(owner, row)
             if memory.providers.extraction is not None and source_class in memory.config.assisted_source_classes:
                 try:
@@ -581,6 +586,7 @@ class Ingestor:
                     assisted_issues.append({"evidence_id": row["evidence_id"], "code": exc.code, "message": str(exc)})
             roots = frozenset(loads(row["provenance_roots_json"], []) or [row["evidence_id"]])
             for proposition in propositions:
+                proposition = self._origin_scoped(proposition, row)
                 if proposition.kind == PropositionKind.REQUEST.value:
                     erase_requests.append(row["evidence_id"])
                     continue
@@ -788,6 +794,26 @@ class Ingestor:
         }
         return mapping.get(decision.action, "rejected"), list(decision.reason_codes)
 
+    def _origin_scoped(self, proposition: Proposition, row: Any) -> Proposition:
+        """Tie an unscoped memory to the project it was captured in when the
+        profile asks for it (``AivaConfig.origin_project_scope``)."""
+
+        config = self.memory.config
+        applicability = proposition.applicability
+        if (
+            not config.origin_project_scope
+            or not row["project_id"]
+            or applicability.explicit
+            or applicability.scope != "personal"
+            or applicability.durability in ("task", "session", "temporary", "ephemeral")
+            or proposition.kind in config.personal_kinds
+        ):
+            return proposition
+        return replace(
+            proposition,
+            applicability=replace(applicability, scope="project", project_ids=(row["project_id"],)),
+        )
+
     def _assisted(
         self,
         row: Any,
@@ -811,6 +837,8 @@ class Ingestor:
         for candidate in report.candidates:
             proposition = proposition_from_candidate(candidate, context, row["content"] or "", owner_id=evidence.scope.user_id)
             if proposition is not None:
+                if proposition.kind in self.memory.config.assisted_single_valued_kinds and proposition.cardinality != "one":
+                    proposition = replace(proposition, cardinality="one")
                 output.append(proposition)
         return output
 
